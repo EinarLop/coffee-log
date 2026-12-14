@@ -157,9 +157,10 @@ const SCHEMA = {
          ['price','Price'], ['weight_g','Weight (g)','number'], ['shop','Bought at'],
          ['roaster_notes','Roaster tasting notes','textarea'], ['comment','Comment','textarea']],
   recipes: [['id'], ['name','Name'], ['method','Method','method'],['dose_g','Dose (g)','number'], ['water_g','Water (g)','number'],
-            ['grind','Grind (0–40)','grind'], ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['steps','Steps','textarea']],
+            ['grinder','Grinder','grinder'], ['grind','Grind (clicks)','grind'], ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['steps','Steps','textarea']],
   brews: [['id'], ['date','Date','date'], ['bag_id','Coffee','bag'], ['method','Method','method'],
-          ['recipe','Recipe (fills the fields below)','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'], ['grind','Grind (0–40)','grind'],
+          ['recipe','Recipe (fills the fields below)','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'],
+          ['grinder','Grinder','grinder'], ['grind','Grind (clicks)','grind'],
           ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['rating','Rating (/10)','number'], ['notes','Notes','textarea']],
   cuppings: [['id'], ['date'], ['bag_id'], ...ATTRS.flatMap(([a]) => [[a+'_qty'], [a+'_qual'], [a+'_notes']]),
              ['flavour'], ['overall'], ['overall_notes']],
@@ -178,7 +179,26 @@ const PRESETS = [
 ];
 const METHODS = ['V60', 'French press', 'Moka pot', 'Cold brew'];
 // Methods without a recipe only record these fields; others show everything.
-const METHOD_FIELDS = { 'Moka pot': ['dose_g', 'grind'], 'Cold brew': ['dose_g', 'water_g', 'grind'] };
+const METHOD_FIELDS = { 'Moka pot': ['dose_g', 'grinder', 'grind'], 'Cold brew': ['dose_g', 'water_g', 'grinder', 'grind'] };
+// Grinders and the range of their click scale. The first one is the default for new brews and recipes.
+// ponytail: P0 has no max set, add one here if you ever want the input to cap it.
+const GRINDERS = { 'KinGrinder P0': { step: 1 }, 'Generic (0–40)': { step: 0.5, max: 40 } };
+const DEFAULT_GRINDER = Object.keys(GRINDERS)[0];
+// One-time fix for rows saved before the grinder column existed: P0 settings were typed
+// as 08/06 meaning 80/60 clicks, so anything under 10 is a P0 ×10; the rest was the generic grinder.
+// Rows that already have a grinder are left alone, so it's safe to run on every load and import.
+function migrateGrind(rows) {
+  let changed = false;
+  for (const r of rows) if (r.grind && !r.grinder) {
+    if (+r.grind < 10) { r.grind = String(+r.grind * 10); r.grinder = DEFAULT_GRINDER; }
+    else r.grinder = 'Generic (0–40)';
+    changed = true;
+  }
+  return changed;
+}
+{ const t = [{ grind: '08' }, { grind: '6' }, { grind: '20' }, { grind: '' }, { grind: '7', grinder: 'KinGrinder P0' }];
+  console.assert(migrateGrind(t) && t.map(r => r.grind + '|' + (r.grinder || '')).join() ===
+    '80|KinGrinder P0,60|KinGrinder P0,20|Generic (0–40),|,7|KinGrinder P0', 'migrateGrind self-check'); }
 
 const WHEEL = {
   Fruity: 'Blackberry Raspberry Blueberry Strawberry Cherry Pomegranate Grape Raisin Prune Coconut Pineapple Apple Pear Peach Grapefruit Orange Lemon Lime',
@@ -244,6 +264,7 @@ async function load(t) {
 async function start() {
   for (const t in db) db[t] = await load(t);
   if (!db.recipes.length) { db.recipes = PRESETS.map(p => ({ id: newId(), ...p })); await save('recipes'); }
+  for (const t of ['brews', 'recipes']) if (migrateGrind(db[t])) await save(t);
   $('#status').textContent = dir ? '📁 ' + dir.name : '📱 Saved on this device';
   $('#welcome').hidden = true;
   render(); show(location.hash.slice(1) || 'bags');
@@ -273,7 +294,7 @@ async function importCSVs(list) {
   const found = [...list].map(f => [f.name.match(/^(bags|recipes|brews|cuppings)\b/)?.[1], f]).filter(([t]) => t);
   if (!found.length) return alert('Pick files named bags.csv, brews.csv, recipes.csv or cuppings.csv.');
   if (!confirm(`Replace ${found.map(([t]) => t).join(', ')} with the imported files?`)) return;
-  for (const [t, f] of found) { db[t] = parseCSV(await f.text()); await save(t); }
+  for (const [t, f] of found) { db[t] = parseCSV(await f.text()); if (t === 'brews' || t === 'recipes') migrateGrind(db[t]); await save(t); }
   render();
 }
 
@@ -284,6 +305,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const today = () => new Date().toISOString().slice(0, 10);
 const bagName = id => { const b = db.bags.find(b => b.id === id); return b ? `${b.roaster} – ${b.name}` : '(deleted bag)'; };
 const ratio = r => +r.dose_g && +r.water_g ? '1:' + (r.water_g / r.dose_g).toFixed(1) : '';
+const grindCell = r => r.grind ? `${h(r.grind)} <span class="muted">${h((r.grinder || '').split(' ')[0])}</span>` : '';
 const byDate = (a, b) => (b.date || '').localeCompare(a.date || '');
 
 function show(tab) {
@@ -298,7 +320,8 @@ function render() { renderBags(); renderBrews(); renderRecipes(); renderCupping(
 function field(k, type, v = '') {
   if (type === 'textarea') return `<textarea name="${k}" rows="3">${h(v)}</textarea>`;
   if (type === 'bag') return `<select name="${k}" required>${db.bags.map(b => `<option value="${b.id}" ${b.id === v ? 'selected' : ''}>${h(bagName(b.id))}</option>`).join('')}</select>`;
-  if (type === 'grind') return `<input name="${k}" type="number" min="0" max="40" step="0.5" value="${h(v)}">`;
+  if (type === 'grind') return `<input name="${k}" type="number" min="0" step="any" inputmode="decimal" value="${h(v)}">`;
+  if (type === 'grinder') return `<select name="${k}">${[...new Set([...Object.keys(GRINDERS), v].filter(Boolean))].map(g => `<option ${g === (v || DEFAULT_GRINDER) ? 'selected' : ''}>${h(g)}</option>`).join('')}</select>`;
   if (type === 'method') return `<select name="${k}" required>${[...new Set([...METHODS, v].filter(Boolean))].map(m => `<option ${m === v ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>`;
   if (type === 'recipe') return `<select name="${k}" data-recipe><option value="">—</option>${db.recipes.map(r => `<option ${r.name === v ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select>`;
   return `<input name="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${h(v)}">`;
@@ -311,8 +334,8 @@ function openForm(t, id) {
     `<menu>${id ? '<button type="button" id="del">Delete</button>' : ''}<button value="cancel" formnovalidate>Cancel</button><button class="primary" value="ok">Save</button></menu>`;
   f.querySelector('[data-recipe]')?.addEventListener('change', e => {
     const r = db.recipes.find(r => r.name === e.target.value);
-    if (r) for (const k of ['method', 'dose_g', 'water_g', 'grind', 'temp_c', 'time']) f.elements[k].value = r[k];
-    fitMethod();
+    if (r) for (const k of ['method', 'dose_g', 'water_g', 'grinder', 'grind', 'temp_c', 'time']) if (k !== 'grinder' || r[k]) f.elements[k].value = r[k];
+    fitMethod(); fitGrind();
   });
   // Brews: hide (and blank) fields the chosen method doesn't use.
   const fitMethod = () => {
@@ -326,6 +349,15 @@ function openForm(t, id) {
   };
   f.elements.method?.addEventListener('change', fitMethod);
   fitMethod();
+  // Grind input follows the chosen grinder's scale.
+  const fitGrind = () => {
+    if (!f.elements.grinder) return;
+    const g = GRINDERS[f.elements.grinder.value] || {};
+    f.elements.grind.step = g.step || 'any';
+    if (g.max == null) f.elements.grind.removeAttribute('max'); else f.elements.grind.max = g.max;
+  };
+  f.elements.grinder?.addEventListener('change', fitGrind);
+  fitGrind();
   if (f.elements.water_g) {
     f.elements.water_g.closest('label').insertAdjacentHTML('afterend', '<div class="ratio-out" id="ratioOut"></div>');
     const showRatio = () => { const r = ratio({ dose_g: f.elements.dose_g.value, water_g: f.elements.water_g.value }); $('#ratioOut').textContent = r && 'Ratio ' + r; };
@@ -362,14 +394,14 @@ function renderBrews() {
   <table><tr><th>Date</th><th>Coffee</th><th>Recipe</th><th>Method</th><th>Dose → Water</th><th>Ratio</th><th>Grind</th><th>Temp</th><th>Time</th><th>Rating</th><th>Notes</th></tr>
   ${[...db.brews].sort(byDate).map(r => `<tr class="click" onclick="openForm('brews','${r.id}')"><td>${h(r.date)}</td><td>${h(bagName(r.bag_id))}</td>
     <td>${h(r.recipe)}</td><td>${h(r.method)}</td><td>${[r.dose_g, r.water_g].filter(Boolean).map(g => h(g) + 'g').join(' → ')}</td>
-    <td>${ratio(r)}</td><td>${h(r.grind)}</td>
+    <td>${ratio(r)}</td><td>${grindCell(r)}</td>
     <td>${h(r.temp_c)}</td><td>${h(r.time)}</td><td>${r.rating && `<span class="pill">${h(r.rating)}</span>`}</td><td>${h(r.notes)}</td></tr>`).join('')}</table>`;
 }
 function renderRecipes() {
   $('#recipes').innerHTML = `<div class="toolbar"><h2>Recipes</h2><button class="primary" onclick="openForm('recipes')">+ Add recipe</button></div>
   <table><tr><th>Name</th><th>Method</th><th>Dose → Water</th><th>Ratio</th><th>Grind</th><th>Temp</th><th>Time</th><th>Steps</th></tr>
   ${db.recipes.map(r => `<tr class="click" onclick="openForm('recipes','${r.id}')"><td>${h(r.name)}</td><td>${h(r.method)}</td>
-    <td>${h(r.dose_g)}g → ${h(r.water_g)}g</td><td>${ratio(r)}</td><td>${h(r.grind)}</td><td>${h(r.temp_c)}</td><td>${h(r.time)}</td>
+    <td>${h(r.dose_g)}g → ${h(r.water_g)}g</td><td>${ratio(r)}</td><td>${grindCell(r)}</td><td>${h(r.temp_c)}</td><td>${h(r.time)}</td>
     <td><pre>${h(r.steps)}</pre></td></tr>`).join('')}</table>`;
 }
 
