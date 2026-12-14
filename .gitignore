@@ -1,0 +1,8 @@
+# Only the app is published; your data folder and local files stay private.
+*
+!.gitignore
+!index.html
+!manifest.json
+!sw.js
+!apple-touch-icon.png
+!icon-512.png

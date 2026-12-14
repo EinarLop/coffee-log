@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coffee Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coffee">
+<meta name="theme-color" content="#9a5b34">
+<style>
+  :root {
+    --bg: #f5efe8; --surface: #fffdfa; --surface-2: #f3ebe2; --text: #2b1d14; --muted: #7d6a5d;
+    --line: #e4d8cc; --accent: #9a5b34; --accent-2: #c7834f; --accent-soft: #f3e2d3; --danger: #b8402f;
+    --shadow: 0 1px 2px #3b22100d, 0 4px 16px #3b221012; --radius: 14px;
+    font: 15px/1.5 "Inter", "SF Pro Text", system-ui, sans-serif; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17120f; --surface: #211a16; --surface-2: #2a221d; --text: #f2e9e1; --muted: #a8968a;
+      --line: #3a2f28; --accent: #d08a55; --accent-2: #e3a66f; --accent-soft: #3a2a1f; --danger: #e06a55;
+      --shadow: 0 1px 2px #0006, 0 6px 20px #0005; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+           padding: 12px 24px; background: color-mix(in srgb, var(--surface) 85%, transparent);
+           backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+  header h1 span { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; color: transparent; }
+  nav { background: var(--surface-2); padding: 4px; border-radius: 999px; }
+  nav button { border: 0; border-radius: 999px; padding: 6px 16px; background: transparent; }
+  nav button.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); font-weight: 600; }
+  #status { font-size: 13px; }
+  main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  h2 { font-size: 22px; letter-spacing: -.02em; margin: 0; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 14px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 10px;
+           background: var(--surface); color: var(--text); cursor: pointer; transition: .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0; font-weight: 600; box-shadow: var(--shadow); }
+  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.07); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border-radius: var(--radius);
+          box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line); }
+  th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr:last-child > td { border-bottom: 0; }
+  th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--surface-2); }
+  tr.click { cursor: pointer; transition: background .1s; }
+  tr.click:hover { background: var(--accent-soft); }
+  td.num { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
+  input, select, textarea { font: inherit; color: var(--text); background: var(--surface); padding: 7px 10px;
+                            border: 1px solid var(--line); border-radius: 8px; outline: none; transition: .15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { resize: vertical; }
+  dialog { width: min(580px, 95vw); border: 0; border-radius: 18px; padding: 24px 28px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px #0004; }
+  dialog::backdrop { background: #1a100a66; backdrop-filter: blur(3px); }
+  dialog h2 { margin-bottom: 12px; text-transform: capitalize; }
+  dialog label { display: block; margin: 10px 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  dialog label > * { display: block; width: 100%; margin-top: 4px; font-size: 15px; font-weight: normal; text-transform: none; letter-spacing: 0; }
+  .ratio-out:not(:empty) { display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
+  menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 20px 0 0; }
+  #del { margin-right: auto; color: var(--danger); }
+  .muted { color: var(--muted); }
+  #welcome { max-width: 460px; margin: 10vh auto; text-align: center; background: var(--surface); padding: 40px; border-radius: 20px; box-shadow: var(--shadow); }
+  #welcome div { font-size: 48px; }
+  .grid-wrap { overflow-x: auto; margin-bottom: 32px; }
+  #cupGrid td { min-width: 270px; }
+  #cupGrid th:first-child { width: 100px; vertical-align: middle; }
+  #cupGrid tr:first-child td { background: var(--accent-soft); }
+  #cupGrid textarea { width: 100%; margin-top: 6px; }
+  .scale { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 6px 0; color: var(--muted); }
+  .scale b { width: 58px; font-weight: 500; }
+  .scale span { width: 40px; text-align: center; }
+  .track { flex: 1; min-width: 120px; display: flex; justify-content: space-between; position: relative; }
+  .track::before { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 2px; background: var(--line); }
+  .scale input { appearance: none; width: 16px; height: 16px; padding: 0; margin: 0; border-radius: 50%; border: 2px solid var(--line);
+                 background: var(--surface); position: relative; cursor: pointer; transition: .15s; }
+  .scale input:hover { border-color: var(--accent-2); }
+  .scale input:checked { background: var(--accent); border-color: var(--accent); transform: scale(1.25); box-shadow: 0 0 0 3px var(--accent-soft); }
+  details.wheel summary { cursor: pointer; font-size: 13px; color: var(--accent); margin-top: 6px; }
+  details.wheel div { font-size: 12px; margin: 6px 0; color: var(--muted); }
+  details.wheel button { font-size: 12px; padding: 2px 10px; margin: 2px; border-radius: 999px; }
+  details.wheel button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  pre { white-space: pre-wrap; margin: 0; font: inherit; font-size: 13px; color: var(--muted); }
+  label.btn { font-size: 14px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+  label.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Phone */
+  @media (max-width: 700px) {
+    header { padding: 10px 16px; gap: 10px; }
+    header > span[style] { display: none; }
+    nav { order: 5; width: 100%; display: flex; }
+    nav button { flex: 1; padding: 8px 4px; }
+    #status { flex: 1; text-align: right; }
+    header > .bar { order: 6; width: 100%; }
+    header > .bar > * { flex: 1; text-align: center; }
+    main { padding: 16px; }
+    table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    header { position: static; }
+    /* One bag fills the screen; swipe sideways between bags. */
+    #cupGrid { display: table; }
+    #cupGrid th:first-child { width: 34px; padding: 10px 6px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+    #cupGrid td { min-width: calc(100vw - 72px); padding: 10px; }
+    .grid-wrap { scroll-snap-type: x mandatory; }
+    #cupGrid td { scroll-snap-align: end; }
+    input, select, textarea, dialog label > * { font-size: 16px; }
+    dialog { padding: 20px; width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 18px 18px 0 0; max-height: 92vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>☕ <span>Coffee Log</span></h1>
+  <nav class="bar" id="tabs">
+    <button data-tab="bags">Bags</button>
+    <button data-tab="brews">Brews</button>
+    <button data-tab="cupping">Cupping</button>
+    <button data-tab="recipes">Recipes</button>
+  </nav>
+  <span style="flex:1"></span>
+  <span class="muted" id="status"></span>
+  <div class="bar">
+    <button id="exportBtn" title="Save a copy of all data as CSV files">Export</button>
+    <label class="btn" title="Load CSV files, replacing the current data">Import<input type="file" id="importInput" accept=".csv,text/csv" multiple hidden></label>
+    <button id="pickBtn" title="Choose another data folder">Change folder</button>
+  </div>
+</header>
+
+<main>
+  <section id="welcome">
+    <div>☕</div>
+    <h2>Welcome</h2>
+    <p class="muted">Pick the folder where your CSV files live (or an empty one to start). Requires Chrome or Edge.</p>
+    <button class="primary" id="connectBtn">Open data folder</button>
+  </section>
+  <section id="bags" hidden></section>
+  <section id="brews" hidden></section>
+  <section id="cupping" hidden></section>
+  <section id="recipes" hidden></section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+// ---------- schema ----------
+const ATTRS = [['aroma','Aroma','Low','High'], ['acidity','Acidity','Low','High'], ['sweetness','Sweetness','Low','High'],
+               ['body','Body','Light','Heavy'], ['finish','Finish','Short','Long']];
+const SCHEMA = {
+  bags: [['id'], ['roaster','Roaster'], ['name','Coffee name'], ['country','Country'], ['region','Region'],
+         ['producer','Farm / producer'], ['variety','Variety'], ['process','Process'], ['altitude','Altitude (masl)'],
+         ['price','Price'], ['weight_g','Weight (g)','number'], ['shop','Bought at'],
+         ['roaster_notes','Roaster tasting notes','textarea'], ['comment','Comment','textarea']],
+  recipes: [['id'], ['name','Name'], ['method','Method','method'],['dose_g','Dose (g)','number'], ['water_g','Water (g)','number'],
+            ['grind','Grind (0–40)','grind'], ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['steps','Steps','textarea']],
+  brews: [['id'], ['date','Date','date'], ['bag_id','Coffee','bag'], ['method','Method','method'],
+          ['recipe','Recipe (fills the fields below)','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'], ['grind','Grind (0–40)','grind'],
+          ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['rating','Rating (/10)','number'], ['notes','Notes','textarea']],
+  cuppings: [['id'], ['date'], ['bag_id'], ...ATTRS.flatMap(([a]) => [[a+'_qty'], [a+'_qual'], [a+'_notes']]),
+             ['flavour'], ['overall'], ['overall_notes']],
+};
+const cols = t => SCHEMA[t].map(c => c[0]);
+
+const PRESETS = [
+  { name: 'Hoffmann Ultimate V60', method: 'V60', dose_g: 30, water_g: 500, grind: '', temp_c: 100, time: '3:30',
+    steps: 'Grind medium-fine\n0:00 bloom with 60g, swirl\n0:45 pour to 300g by 1:15\n1:15 pour to 500g by 1:45\nStir gently, swirl, let it draw down (~3:30)' },
+  { name: 'Hoffmann One Cup V60', method: 'V60', dose_g: 15, water_g: 250, grind: '', temp_c: 100, time: '3:00',
+    steps: 'Grind medium-fine\n0:00 bloom 50g, swirl\n0:45 to 100g\n1:00 to 150g\n1:15 to 200g\n1:30 to 250g\nGentle swirl, draw down (~3:00)' },
+  { name: 'Hoffmann French Press', method: 'French press', dose_g: 30, water_g: 500, grind: '', temp_c: 100, time: '9:00–10:00',
+    steps: 'Grind medium\nAdd boiling water, wait 4:00\nStir the crust, skim off foam and floating bits\nWait 5:00 or more\nPlunger just to the surface, pour slowly through it' },
+  { name: 'Kasuya 4:6', method: 'V60', dose_g: 20, water_g: 300, grind: '', temp_c: 92, time: '3:30',
+    steps: 'Grind coarse\n5 pours of 60g every 45s\nFirst two pours tune sweetness/acidity, last three tune strength' },
+];
+const METHODS = ['V60', 'French press', 'Moka pot', 'Cold brew'];
+// Methods without a recipe only record these fields; others show everything.
+const METHOD_FIELDS = { 'Moka pot': ['dose_g', 'grind'], 'Cold brew': ['dose_g', 'water_g', 'grind'] };
+
+const WHEEL = {
+  Fruity: 'Blackberry Raspberry Blueberry Strawberry Cherry Pomegranate Grape Raisin Prune Coconut Pineapple Apple Pear Peach Grapefruit Orange Lemon Lime',
+  Floral: 'Black-tea Chamomile Rose Jasmine',
+  'Sour/Fermented': 'Sour Winey Whiskey Fermented Overripe',
+  'Green/Veg': 'Olive-oil Raw Under-ripe Peapod Fresh Hay Herbal Beany',
+  Roasted: 'Tobacco Burnt Smoky Cereal Malt',
+  Spices: 'Pepper Anise Nutmeg Cinnamon Clove',
+  'Nutty/Cocoa': 'Peanut Hazelnut Almond Chocolate Dark-chocolate',
+  Sweet: 'Molasses Maple-syrup Caramel Honey Brown-sugar Vanilla',
+  Other: 'Papery Earthy Musty Rubber Medicinal',
+};
+
+// ---------- CSV ----------
+function toCSV(columns, rows) {
+  const esc = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [columns, ...rows.map(r => columns.map(c => r[c]))].map(r => r.map(esc).join(',')).join('\n') + '\n';
+}
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const [head, ...data] = rows;
+  return head ? data.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? '']))) : [];
+}
+{ // self-check: CSV round trip
+  const r = [{ a: 'x,"y"\nz', b: '' }];
+  console.assert(JSON.stringify(parseCSV(toCSV(['a', 'b'], r))) === JSON.stringify(r), 'CSV round trip failed');
+}
+
+// ---------- storage ----------
+// Chrome/Edge: CSV files in a folder you pick. Elsewhere (iPhone): the same CSV text kept in this browser's IndexedDB.
+const db = { bags: [], recipes: [], brews: [], cuppings: [] };
+let dir;
+function kv(mode, fn) {
+  return new Promise((res, rej) => {
+    const o = indexedDB.open('coffee-log', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('kv');
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => { const r = fn(o.result.transaction('kv', mode).objectStore('kv')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); };
+  });
+}
+async function connect(h) {
+  const opt = { mode: 'readwrite' };
+  if (await h.queryPermission(opt) !== 'granted' && await h.requestPermission(opt) !== 'granted') return;
+  dir = h;
+  await kv('readwrite', s => s.put(h, 'dir'));
+  await start();
+}
+async function load(t) {
+  if (!dir) return parseCSV(await kv('readonly', s => s.get('csv:' + t)) || '');
+  try { return parseCSV(await (await (await dir.getFileHandle(t + '.csv')).getFile()).text()); }
+  catch (e) { if (e.name !== 'NotFoundError') throw e; return []; }
+}
+async function start() {
+  for (const t in db) db[t] = await load(t);
+  if (!db.recipes.length) { db.recipes = PRESETS.map(p => ({ id: newId(), ...p })); await save('recipes'); }
+  $('#status').textContent = dir ? '📁 ' + dir.name : '📱 Saved on this device';
+  $('#welcome').hidden = true;
+  render(); show(location.hash.slice(1) || 'bags');
+}
+async function save(t) {
+  const text = toCSV(cols(t), db[t]);
+  try {
+    if (!dir) return await kv('readwrite', s => s.put(text, 'csv:' + t));
+    const w = await (await dir.getFileHandle(t + '.csv', { create: true })).createWritable();
+    await w.write(text);
+    await w.close();
+  } catch (e) { alert(`Could not save ${t}: ${e.message}`); throw e; }
+}
+
+// Backup: share sheet on iPhone ("Save to Files"), plain downloads elsewhere.
+async function exportCSVs() {
+  const files = Object.keys(db).map(t => new File([toCSV(cols(t), db[t])], t + '.csv', { type: 'text/csv' }));
+  if (navigator.canShare?.({ files })) {
+    try { return await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  for (const f of files) {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+}
+async function importCSVs(list) {
+  const found = [...list].map(f => [f.name.match(/^(bags|recipes|brews|cuppings)\b/)?.[1], f]).filter(([t]) => t);
+  if (!found.length) return alert('Pick files named bags.csv, brews.csv, recipes.csv or cuppings.csv.');
+  if (!confirm(`Replace ${found.map(([t]) => t).join(', ')} with the imported files?`)) return;
+  for (const [t, f] of found) { db[t] = parseCSV(await f.text()); await save(t); }
+  render();
+}
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const h = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const today = () => new Date().toISOString().slice(0, 10);
+const bagName = id => { const b = db.bags.find(b => b.id === id); return b ? `${b.roaster} – ${b.name}` : '(deleted bag)'; };
+const ratio = r => +r.dose_g && +r.water_g ? '1:' + (r.water_g / r.dose_g).toFixed(1) : '';
+const byDate = (a, b) => (b.date || '').localeCompare(a.date || '');
+
+function show(tab) {
+  if (!db[tab] && tab !== 'cupping') tab = 'bags';
+  for (const s of ['bags', 'brews', 'cupping', 'recipes']) $('#' + s).hidden = s !== tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  location.hash = tab;
+}
+function render() { renderBags(); renderBrews(); renderRecipes(); renderCupping(); }
+
+// ---------- generic record form ----------
+function field(k, type, v = '') {
+  if (type === 'textarea') return `<textarea name="${k}" rows="3">${h(v)}</textarea>`;
+  if (type === 'bag') return `<select name="${k}" required>${db.bags.map(b => `<option value="${b.id}" ${b.id === v ? 'selected' : ''}>${h(bagName(b.id))}</option>`).join('')}</select>`;
+  if (type === 'grind') return `<input name="${k}" type="number" min="0" max="40" step="0.5" value="${h(v)}">`;
+  if (type === 'method') return `<select name="${k}" required>${[...new Set([...METHODS, v].filter(Boolean))].map(m => `<option ${m === v ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>`;
+  if (type === 'recipe') return `<select name="${k}" data-recipe><option value="">—</option>${db.recipes.map(r => `<option ${r.name === v ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select>`;
+  return `<input name="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${h(v)}">`;
+}
+function openForm(t, id) {
+  const rec = db[t].find(r => r.id === id) || (t === 'brews' ? { date: today() } : {});
+  const f = $('#dlgForm'), dlg = $('#dlg');
+  f.innerHTML = `<h2>${id ? 'Edit' : 'New'} ${t.slice(0, -1)}</h2>` +
+    SCHEMA[t].filter(c => c[1]).map(([k, label, type]) => `<label>${label}${field(k, type, rec[k])}</label>`).join('') +
+    `<menu>${id ? '<button type="button" id="del">Delete</button>' : ''}<button value="cancel" formnovalidate>Cancel</button><button class="primary" value="ok">Save</button></menu>`;
+  f.querySelector('[data-recipe]')?.addEventListener('change', e => {
+    const r = db.recipes.find(r => r.name === e.target.value);
+    if (r) for (const k of ['method', 'dose_g', 'water_g', 'grind', 'temp_c', 'time']) f.elements[k].value = r[k];
+    fitMethod();
+  });
+  // Brews: hide (and blank) fields the chosen method doesn't use.
+  const fitMethod = () => {
+    if (t !== 'brews') return;
+    const only = METHOD_FIELDS[f.elements.method.value];
+    for (const [k] of SCHEMA.brews.slice(4, -2)) {
+      const hide = only ? !only.includes(k) : false;
+      f.elements[k].closest('label').hidden = hide;
+      if (hide) f.elements[k].value = '';
+    }
+  };
+  f.elements.method?.addEventListener('change', fitMethod);
+  fitMethod();
+  if (f.elements.water_g) {
+    f.elements.water_g.closest('label').insertAdjacentHTML('afterend', '<div class="ratio-out" id="ratioOut"></div>');
+    const showRatio = () => { const r = ratio({ dose_g: f.elements.dose_g.value, water_g: f.elements.water_g.value }); $('#ratioOut').textContent = r && 'Ratio ' + r; };
+    f.addEventListener('input', showRatio); f.addEventListener('change', showRatio); showRatio();
+  }
+  f.querySelector('#del')?.addEventListener('click', async () => {
+    const linked = t === 'bags' ? db.brews.concat(db.cuppings).filter(r => r.bag_id === id).length : 0;
+    if (!confirm(`Delete this ${t.slice(0, -1)}?` + (linked ? ` ${linked} brews/cuppings still reference it.` : ''))) return;
+    db[t] = db[t].filter(r => r.id !== id);
+    await save(t); dlg.close(); render();
+  });
+  dlg.returnValue = '';
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== 'ok') return;
+    const data = { ...rec, ...Object.fromEntries(new FormData(f)) };
+    if (!data.id) { data.id = newId(); db[t].push(data); } else db[t][db[t].findIndex(r => r.id === id)] = data;
+    await save(t); render();
+  };
+  dlg.showModal();
+}
+
+// ---------- tabs ----------
+function renderBags() {
+  const avg = id => { const c = db.cuppings.filter(c => c.bag_id === id && c.overall !== ''); return c.length ? (c.reduce((s, c) => s + +c.overall, 0) / c.length).toFixed(1) : ''; };
+  $('#bags').innerHTML = `<div class="toolbar"><h2>Coffee bags</h2><button class="primary" onclick="openForm('bags')">+ Add bag</button></div>
+  <table><tr><th>Roaster</th><th>Coffee</th><th>Origin</th><th>Process</th><th>Variety</th><th>Roaster notes</th><th>Brews</th><th>Cuppings</th><th>Avg overall</th></tr>
+  ${db.bags.map(b => `<tr class="click" onclick="openForm('bags','${b.id}')"><td>${h(b.roaster)}</td><td>${h(b.name)}</td>
+    <td>${h([b.country, b.region].filter(Boolean).join(', '))}</td><td>${h(b.process)}</td><td>${h(b.variety)}</td><td>${h(b.roaster_notes)}</td>
+    <td class="num">${db.brews.filter(r => r.bag_id === b.id).length}</td><td class="num">${db.cuppings.filter(c => c.bag_id === b.id).length}</td>
+    <td>${avg(b.id) && `<span class="pill">${avg(b.id)}</span>`}</td></tr>`).join('')}</table>`;
+}
+function renderBrews() {
+  $('#brews').innerHTML = `<div class="toolbar"><h2>Brews</h2>${db.bags.length ? `<button class="primary" onclick="openForm('brews')">+ Log brew</button>` : '<span class="muted">Add a bag first.</span>'}</div>
+  <table><tr><th>Date</th><th>Coffee</th><th>Recipe</th><th>Method</th><th>Dose → Water</th><th>Ratio</th><th>Grind</th><th>Temp</th><th>Time</th><th>Rating</th><th>Notes</th></tr>
+  ${[...db.brews].sort(byDate).map(r => `<tr class="click" onclick="openForm('brews','${r.id}')"><td>${h(r.date)}</td><td>${h(bagName(r.bag_id))}</td>
+    <td>${h(r.recipe)}</td><td>${h(r.method)}</td><td>${[r.dose_g, r.water_g].filter(Boolean).map(g => h(g) + 'g').join(' → ')}</td>
+    <td>${ratio(r)}</td><td>${h(r.grind)}</td>
+    <td>${h(r.temp_c)}</td><td>${h(r.time)}</td><td>${r.rating && `<span class="pill">${h(r.rating)}</span>`}</td><td>${h(r.notes)}</td></tr>`).join('')}</table>`;
+}
+function renderRecipes() {
+  $('#recipes').innerHTML = `<div class="toolbar"><h2>Recipes</h2><button class="primary" onclick="openForm('recipes')">+ Add recipe</button></div>
+  <table><tr><th>Name</th><th>Method</th><th>Dose → Water</th><th>Ratio</th><th>Grind</th><th>Temp</th><th>Time</th><th>Steps</th></tr>
+  ${db.recipes.map(r => `<tr class="click" onclick="openForm('recipes','${r.id}')"><td>${h(r.name)}</td><td>${h(r.method)}</td>
+    <td>${h(r.dose_g)}g → ${h(r.water_g)}g</td><td>${ratio(r)}</td><td>${h(r.grind)}</td><td>${h(r.temp_c)}</td><td>${h(r.time)}</td>
+    <td><pre>${h(r.steps)}</pre></td></tr>`).join('')}</table>`;
+}
+
+// ---------- cupping table: one column per bag ----------
+// The open sheet is kept in localStorage so scores survive a reload before saving.
+let sheet = [];
+try { sheet = JSON.parse(localStorage.getItem('cupDraft')) || []; } catch {}
+const saveDraft = () => { try { localStorage.setItem('cupDraft', JSON.stringify(sheet)); } catch {} };
+let cupFilter = '';
+
+const scale = (i, k, lo, hi, v, label) => `<div class="scale"><b>${label}</b><span>${lo}</span><span class="track">${[1, 2, 3, 4, 5].map(n =>
+  `<input type="radio" name="c${i}_${k}" value="${n}" data-i="${i}" data-k="${k}" ${+v === n ? 'checked' : ''} title="${n}">`).join('')}</span><span>${hi}</span></div>`;
+const wheel = (i, picked) => `<details class="wheel"><summary>Flavour wheel</summary>${Object.entries(WHEEL).map(([g, words]) =>
+  `<div><b>${g}:</b> ${words.split(' ').map(w => w.replace(/-/g, ' ')).map(w =>
+    `<button type="button" data-i="${i}" data-flav="${w}" class="${picked.includes(w) ? 'on' : ''}">${w}</button>`).join('')}</div>`).join('')}</details>`;
+const flavs = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+function renderCupping() {
+  const col = (fn) => sheet.map((c, i) => `<td>${fn(c, i)}</td>`).join('');
+  const shown = [...db.cuppings].filter(c => !cupFilter || c.bag_id === cupFilter).sort(byDate);
+  $('#cupping').innerHTML = `
+  <div class="toolbar"><h2>Cupping table</h2>
+  <div class="bar">
+    <button onclick="addCup()" ${db.bags.length ? '' : 'disabled'}>+ Add bag to table</button>
+    <button class="primary" onclick="saveCups()" ${sheet.length ? '' : 'disabled'}>Save all</button>
+    <button onclick="clearCups()" ${sheet.length ? '' : 'disabled'}>Clear table</button>
+  </div></div>
+  <p class="muted" style="margin-top:-8px">Unsaved scores are kept in this browser until you save.</p>
+  ${sheet.length ? `<div class="grid-wrap"><table id="cupGrid">
+    <tr><th>Coffee</th>${col((c, i) => `<select data-i="${i}" data-k="bag_id">${db.bags.map(b => `<option value="${b.id}" ${b.id === c.bag_id ? 'selected' : ''}>${h(bagName(b.id))}</option>`).join('')}</select>
+      <div class="bar" style="margin-top:4px"><input type="date" data-i="${i}" data-k="date" value="${h(c.date)}"><button onclick="removeCup(${i})" title="Remove from table">✕</button></div>
+      ${c.id ? '<small class="muted">editing saved cupping</small>' : ''}`)}</tr>
+    ${ATTRS.map(([a, label, lo, hi]) => `<tr><th>${label}</th>${col((c, i) =>
+      scale(i, a + '_qty', lo, hi, c[a + '_qty'], 'Quantity') + scale(i, a + '_qual', '−', '+', c[a + '_qual'], 'Quality') +
+      `<textarea rows="2" placeholder="Notes" data-i="${i}" data-k="${a}_notes">${h(c[a + '_notes'])}</textarea>`)}</tr>`).join('')}
+    <tr><th>Flavour</th>${col((c, i) => `<textarea rows="2" data-i="${i}" data-k="flavour">${h(c.flavour)}</textarea>${wheel(i, flavs(c.flavour))}`)}</tr>
+    <tr><th>Overall</th>${col((c, i) => `<input type="number" min="0" max="10" step="0.5" style="width:70px" data-i="${i}" data-k="overall" value="${h(c.overall)}"> / 10
+      <textarea rows="3" placeholder="Overall notes" data-i="${i}" data-k="overall_notes">${h(c.overall_notes)}</textarea>`)}</tr>
+  </table></div>` : '<p class="muted">Add the bags you are tasting. Each one gets its own column.</p>'}
+
+  <div class="toolbar"><h2>Past cuppings</h2>
+  <div class="bar">
+    <select onchange="cupFilter=this.value;renderCupping()"><option value="">All bags</option>${db.bags.map(b => `<option value="${b.id}" ${b.id === cupFilter ? 'selected' : ''}>${h(bagName(b.id))}</option>`).join('')}</select>
+    <button onclick="openCups()">Open selected side by side</button>
+    <button onclick="deleteCups()">Delete selected</button>
+  </div></div>
+  <table><tr><th></th><th>Date</th><th>Coffee</th>${ATTRS.map(a => `<th>${a[1]}<br><small class="muted">qty / qual</small></th>`).join('')}<th>Flavour</th><th>Overall</th></tr>
+  ${shown.map(c => `<tr><td><input type="checkbox" class="pick" value="${c.id}"></td><td>${h(c.date)}</td><td>${h(bagName(c.bag_id))}</td>
+    ${ATTRS.map(([a]) => `<td>${h(c[a + '_qty'])} / ${h(c[a + '_qual'])}</td>`).join('')}<td>${h(c.flavour)}</td><td>${h(c.overall)}</td></tr>`).join('')}</table>`;
+}
+
+$('#cupping').addEventListener('input', e => {
+  const { i, k } = e.target.dataset;
+  if (i === undefined || !k) return;
+  sheet[i][k] = e.target.value; saveDraft();
+});
+$('#cupping').addEventListener('click', e => {
+  const { i, flav } = e.target.dataset;
+  if (!flav) return;
+  const list = flavs(sheet[i].flavour);
+  sheet[i].flavour = (list.includes(flav) ? list.filter(x => x !== flav) : [...list, flav]).join(', ');
+  e.target.classList.toggle('on');
+  e.target.closest('td').querySelector('textarea').value = sheet[i].flavour;
+  saveDraft();
+});
+
+function addCup() {
+  const used = sheet.map(c => c.bag_id);
+  sheet.push({ date: today(), bag_id: (db.bags.find(b => !used.includes(b.id)) || db.bags[0]).id });
+  saveDraft(); renderCupping();
+}
+function removeCup(i) {
+  if (!confirm('Remove this column? Unsaved scores in it are lost.')) return;
+  sheet.splice(i, 1); saveDraft(); renderCupping();
+}
+function clearCups() {
+  if (!confirm('Clear the table? Unsaved scores are lost.')) return;
+  sheet = []; saveDraft(); renderCupping();
+}
+async function saveCups() {
+  for (const c of sheet) {
+    const rec = Object.fromEntries(cols('cuppings').map(k => [k, c[k] ?? '']));
+    if (!rec.id) { rec.id = newId(); db.cuppings.push(rec); } else db.cuppings[db.cuppings.findIndex(x => x.id === rec.id)] = rec;
+  }
+  await save('cuppings');
+  sheet = []; saveDraft(); render();
+}
+const picked = () => [...document.querySelectorAll('.pick:checked')].map(x => x.value);
+function openCups() {
+  const ids = picked();
+  if (!ids.length) return alert('Tick some cuppings first.');
+  if (sheet.length && !confirm('Replace the current table? Unsaved scores are lost.')) return;
+  sheet = db.cuppings.filter(c => ids.includes(c.id)).map(c => ({ ...c }));
+  saveDraft(); renderCupping(); scrollTo(0, 0);
+}
+async function deleteCups() {
+  const ids = picked();
+  if (!ids.length || !confirm(`Delete ${ids.length} cupping(s)?`)) return;
+  db.cuppings = db.cuppings.filter(c => !ids.includes(c.id));
+  await save('cuppings'); renderCupping();
+}
+
+// ---------- start ----------
+$('#tabs').onclick = e => e.target.dataset.tab && show(e.target.dataset.tab);
+$('#pickBtn').onclick = async () => connect(await showDirectoryPicker({ mode: 'readwrite' }));
+$('#connectBtn').onclick = async () => connect(await kv('readonly', s => s.get('dir')) || await showDirectoryPicker({ mode: 'readwrite' }));
+$('#exportBtn').onclick = exportCSVs;
+$('#importInput').onchange = e => { importCSVs(e.target.files); e.target.value = ''; };
+if (!window.showDirectoryPicker) {
+  $('#pickBtn').hidden = true;
+  navigator.storage?.persist?.();
+  start();
+}
+if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
