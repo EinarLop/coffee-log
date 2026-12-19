@@ -159,7 +159,7 @@ const SCHEMA = {
   recipes: [['id'], ['name','Name'], ['method','Method','method'],['dose_g','Dose (g)','number'], ['water_g','Water (g)','number'],
             ['grinder','Grinder','grinder'], ['grind','Grind (clicks)','grind'], ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['steps','Steps','textarea']],
   brews: [['id'], ['date','Date','date'], ['bag_id','Coffee','bag'], ['method','Method','method'],
-          ['recipe','Recipe (fills the fields below)','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'],
+          ['recipe','Recipe','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'],
           ['grinder','Grinder','grinder'], ['grind','Grind (clicks)','grind'],
           ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['rating','Rating (/10)','number'], ['notes','Notes','textarea']],
   cuppings: [['id'], ['date'], ['bag_id'], ...ATTRS.flatMap(([a]) => [[a+'_qty'], [a+'_qual'], [a+'_notes']]),
@@ -176,8 +176,10 @@ const PRESETS = [
     steps: 'Grind medium\nAdd boiling water, wait 4:00\nStir the crust, skim off foam and floating bits\nWait 5:00 or more\nPlunger just to the surface, pour slowly through it' },
   { name: 'Kasuya 4:6', method: 'V60', dose_g: 20, water_g: 300, grind: '', temp_c: 92, time: '3:30',
     steps: 'Grind coarse\n5 pours of 60g every 45s\nFirst two pours tune sweetness/acidity, last three tune strength' },
+  { name: 'Hoffmann Ultimate AeroPress', method: 'AeroPress', dose_g: 11, water_g: 200, grind: '', temp_c: 100, time: '3:00',
+    steps: 'Grind fine\nStandard (not inverted), paper filter, no need to rinse\n0:00 pour all 200g quickly, wetting all the grounds\nInsert plunger ~1cm to hold a vacuum, wait until 2:00\nHold it all and swirl gently, wait 30s\nPress gently all the way, ~30s' },
 ];
-const METHODS = ['V60', 'French press', 'Moka pot', 'Cold brew'];
+const METHODS = ['V60', 'French press', 'AeroPress', 'Totem', 'Moka pot', 'Cold brew'];
 // Methods without a recipe only record these fields; others show everything.
 const METHOD_FIELDS = { 'Moka pot': ['dose_g', 'grinder', 'grind'], 'Cold brew': ['dose_g', 'water_g', 'grinder', 'grind'] };
 // Grinders and the range of their click scale. The first one is the default for new brews and recipes.
@@ -263,7 +265,12 @@ async function load(t) {
 }
 async function start() {
   for (const t in db) db[t] = await load(t);
-  if (!db.recipes.length) { db.recipes = PRESETS.map(p => ({ id: newId(), ...p })); await save('recipes'); }
+  // Seed each preset once, so ones added in later versions reach existing installs and deleted ones stay deleted.
+  // The first 4 presets shipped before this tracking existed, so an install that already has recipes has seen them.
+  const seen = JSON.parse(localStorage.seenPresets || 'null') ?? (db.recipes.length ? PRESETS.slice(0, 4).map(p => p.name) : []);
+  const add = PRESETS.filter(p => !seen.includes(p.name) && !db.recipes.some(r => r.name === p.name));
+  if (add.length) { db.recipes.push(...add.map(p => ({ id: newId(), ...p }))); await save('recipes'); }
+  localStorage.seenPresets = JSON.stringify(PRESETS.map(p => p.name));
   for (const t of ['brews', 'recipes']) if (migrateGrind(db[t])) await save(t);
   $('#status').textContent = dir ? '📁 ' + dir.name : '📱 Saved on this device';
   $('#welcome').hidden = true;
@@ -323,7 +330,7 @@ function field(k, type, v = '') {
   if (type === 'grind') return `<input name="${k}" type="number" min="0" step="any" inputmode="decimal" value="${h(v)}">`;
   if (type === 'grinder') return `<select name="${k}">${[...new Set([...Object.keys(GRINDERS), v].filter(Boolean))].map(g => `<option ${g === (v || DEFAULT_GRINDER) ? 'selected' : ''}>${h(g)}</option>`).join('')}</select>`;
   if (type === 'method') return `<select name="${k}" required>${[...new Set([...METHODS, v].filter(Boolean))].map(m => `<option ${m === v ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>`;
-  if (type === 'recipe') return `<select name="${k}" data-recipe><option value="">—</option>${db.recipes.map(r => `<option ${r.name === v ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select>`;
+  if (type === 'recipe') return `<select name="${k}"><option value="">—</option>${db.recipes.map(r => `<option ${r.name === v ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select>`;
   return `<input name="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${h(v)}">`;
 }
 function openForm(t, id) {
@@ -332,11 +339,6 @@ function openForm(t, id) {
   f.innerHTML = `<h2>${id ? 'Edit' : 'New'} ${t.slice(0, -1)}</h2>` +
     SCHEMA[t].filter(c => c[1]).map(([k, label, type]) => `<label>${label}${field(k, type, rec[k])}</label>`).join('') +
     `<menu>${id ? '<button type="button" id="del">Delete</button>' : ''}<button value="cancel" formnovalidate>Cancel</button><button class="primary" value="ok">Save</button></menu>`;
-  f.querySelector('[data-recipe]')?.addEventListener('change', e => {
-    const r = db.recipes.find(r => r.name === e.target.value);
-    if (r) for (const k of ['method', 'dose_g', 'water_g', 'grinder', 'grind', 'temp_c', 'time']) if (k !== 'grinder' || r[k]) f.elements[k].value = r[k];
-    fitMethod(); fitGrind();
-  });
   // Brews: hide (and blank) fields the chosen method doesn't use.
   const fitMethod = () => {
     if (t !== 'brews') return;
