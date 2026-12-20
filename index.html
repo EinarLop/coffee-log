@@ -11,6 +11,9 @@
 <meta name="theme-color" content="#f4eff6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap">
+<!-- Leaflet: the café map. Deferred so the app still opens if the CDN is slow or offline. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" onload="drawMap()"></script>
 <style>
   /* "Wheel" design: colours from the SCA flavour wheel, Young Serif headings, Figtree text. */
   :root {
@@ -91,6 +94,8 @@
   .latest .score { position: absolute; right: 18px; bottom: 18px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-content: center;
                    text-align: center; background: var(--ink); color: var(--on-ink); font-size: 11px; line-height: 1.1; }
   .latest .score b { font-size: 22px; }
+  #map { height: 320px; max-width: 620px; margin-bottom: 24px; border-radius: var(--radius); border: 1px solid var(--line); isolation: isolate; }
+  #map:empty { display: none; }
   .brews { list-style: none; margin: 0; padding: 0; max-width: 620px; }
   .brews li { display: grid; grid-template-columns: 6px 1fr auto; gap: 1px 12px; padding: 12px 4px; cursor: pointer; border-radius: 12px; }
   .brews li:hover { background: var(--surface); }
@@ -364,6 +369,7 @@ function show(tab) {
   for (const s of ['bags', 'brews', 'visits', 'cupping', 'recipes']) $('#' + s).hidden = s !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   location.hash = tab;
+  if (tab === 'visits') drawMap(); // Leaflet can't size a map inside a hidden section
 }
 function render() { renderBags(); renderBrews(); renderVisits(); renderRecipes(); renderCupping(); }
 
@@ -557,7 +563,7 @@ function renderVisits() {
   const day = d => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
   let html = `<div class="toolbar"><h2>Cafés</h2><button class="primary" onclick="openForm('visits')">Log coffee</button></div>`;
   if (!list.length) return $('#visits').innerHTML = html + '<p class="muted">Log a coffee at a café to see it here.</p>';
-  html += `<table style="max-width:620px;margin-bottom:24px"><tr><th>Shop</th><th>Visits</th><th>Avg grade</th><th>Last</th></tr>
+  html += `<div id="map"></div><table style="max-width:620px;margin-bottom:24px"><tr><th>Shop</th><th>Visits</th><th>Avg grade</th><th>Last</th></tr>
   ${Object.values(stats).sort((a, b) => b.n - a.n || a.shop.localeCompare(b.shop)).map(s => `<tr><td>${h(s.shop)}</td><td class="num">${s.n}</td>
     <td>${s.rated ? `<span class="pill">${(s.sum / s.rated).toFixed(1)}</span>` : ''}</td><td>${day(s.last)}</td></tr>`).join('')}</table>
   <ul class="brews">${list.map(v => `<li style="--c:var(--accent)" onclick="openForm('visits','${v.id}')">
@@ -565,6 +571,32 @@ function renderVisits() {
     <span class="sub">${[v.price && h(v.price + ' ' + (v.currency || '')).trim(), day(v.date), h(v.time)].filter(Boolean).join(' · ')}</span>
     ${v.notes ? `<span class="note">${h(v.notes)}</span>` : ''}<span class="r">${h(v.rating)}</span></li>`).join('')}</ul>`;
   $('#visits').innerHTML = html;
+  drawMap();
+}
+
+// Café map: a pin per shop with coordinates. Opens on the area around the latest visit
+// (shops within MAP_AREA_M of it), so shops in other cities don't zoom it out to the whole world.
+const MAP_AREA_M = 50000;
+let map;
+function drawMap() {
+  const el = $('#map');
+  if (!window.L || !el || $('#visits').hidden) return;
+  map?.remove(); map = null; el.innerHTML = '';
+  const pins = shops().filter(s => s.lat && s.lng).map(s => ({ ...s, lat: +s.lat, lng: +s.lng }));
+  if (!pins.length) return;
+  map = L.map(el);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  for (const s of pins) {
+    const vs = db.visits.filter(v => v.shop === s.shop), rated = vs.filter(v => v.rating !== '' && v.rating != null);
+    const avg = rated.length ? ' · avg ' + (rated.reduce((t, v) => t + +v.rating, 0) / rated.length).toFixed(1) : '';
+    L.circleMarker([s.lat, s.lng], { radius: 8, color: '#fff', weight: 2, fillColor: accent, fillOpacity: 1 }).addTo(map)
+      .bindPopup(`<b>${h(s.shop)}</b><br>${vs.length} visit${vs.length > 1 ? 's' : ''}${avg}`);
+  }
+  const last = [...db.visits].sort(byWhen).find(v => v.lat && v.lng), here = { lat: +last.lat, lng: +last.lng };
+  const area = pins.filter(s => metres(here, s) <= MAP_AREA_M);
+  map.fitBounds(area.map(s => [s.lat, s.lng]), { padding: [30, 30], maxZoom: 15 });
 }
 
 // ---------- cupping table: one column per bag ----------
