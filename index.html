@@ -464,7 +464,16 @@ function openForm(t, id) {
     f.addEventListener('input', showRatio); f.addEventListener('change', showRatio); showRatio();
   }
   if (t === 'visits') setupShop(f, !id);
-  if (t === 'brews') setupBrew(f);
+  if (t === 'brews') {
+    // Water follows Coffee × the chosen recipe's ratio when Coffee or the recipe changes; it can still be edited after.
+    const { dose_g: dose, water_g: water, recipe } = f.elements;
+    const fillWater = () => {
+      const r = db.recipes.find(r => r.name === recipe.value);
+      if (r && +r.dose_g && +r.water_g && +dose.value && water.offsetParent) water.value = Math.round(dose.value * r.water_g / r.dose_g);
+    };
+    dose.addEventListener('input', fillWater); recipe.addEventListener('change', fillWater);
+    setupBrew(f);
+  }
   f.querySelector('#del')?.addEventListener('click', async () => {
     const linked = t === 'bags' ? db.brews.concat(db.cuppings).filter(r => r.bag_id === id).length : 0;
     if (!confirm(`Delete this ${t.slice(0, -1)}?` + (linked ? ` ${linked} brews/cuppings still reference it.` : ''))) return;
@@ -812,7 +821,7 @@ function setupBrew(f) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'bpConnect') connectScale().catch(err => err.name !== 'NotFoundError' && alert('Scale: ' + err.message));
     if (b.id === 'bpTare') sendScale(scaleFrame(3, 13));
-    if (b.dataset.to) { f.elements[b.dataset.to].value = Math.round(dot.grams * 10) / 10; f.dispatchEvent(new Event('input')); }
+    if (b.dataset.to) { const el = f.elements[b.dataset.to]; el.value = Math.round(dot.grams * 10) / 10; el.dispatchEvent(new Event('input', { bubbles: true })); }
     if (b.id === 'bpGo') {
       clearInterval(brew.tick);
       if (brew.start && !brew.end) { // stop: the time field gets the brew time
