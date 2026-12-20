@@ -427,14 +427,29 @@ function renderBags() {
     <td>${avg(b.id) && `<span class="pill">${avg(b.id)}</span>`}</td></tr>`).join('')}</table>`;
 }
 // Colour of the first flavour-wheel word found in the text, e.g. "blueberry jam" → Fruity.
-// ponytail: plain substring match on the English wheel words; Spanish notes get no colour until synonyms are added to WHEEL.
+// Spanish words for brew colours only (the cupping chips stay English). Written without accents; '-' = space.
+// Short words that hide inside others (uva/suave, rosa/sabrosa, pera/esperaba, lima/clima) are left out on purpose.
+const WHEEL_ES = {
+  Fruity: 'frutal fruta frutos-rojos fresa frambuesa zarzamora moras arandano cereza granada pasas ciruela coco pina manzana durazno melocoton naranja mandarina toronja limon citric mango tropical',
+  Floral: 'floral flores jazmin manzanilla te-negro',
+  'Sour/Fermented': 'agrio fermentad vinoso whisky sobremadur',
+  'Green/Veg': 'herbal hierba pasto heno verde aceite-de-oliva',
+  Roasted: 'tabaco quemado ahumado tostado malta',
+  Spices: 'pimienta anis nuez-moscada canela clavo especia',
+  'Nutty/Cocoa': 'cacao chocolate nuez avellana almendra cacahuate mani',
+  Sweet: 'dulce miel caramelo piloncillo panela azucar melaza vainilla',
+  Other: 'papel terroso tierra humedad hule goma medicinal',
+};
+// ponytail: plain substring match on the wheel words; add a word to WHEEL_ES when a note gets no colour.
 const famVar = g => `var(--${g.split('/')[0]})`;
+const plain = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function family(text) {
-  text = (text || '').toLowerCase();
-  const hit = Object.entries(WHEEL).find(([, words]) => words.split(' ').some(w => text.includes(w.replace(/-/g, ' ').toLowerCase())));
+  text = plain(text);
+  const hit = Object.entries(WHEEL).find(([g, words]) => (words + ' ' + WHEEL_ES[g]).split(' ').some(w => text.includes(plain(w.replace(/-/g, ' ')))));
   return hit ? famVar(hit[0]) : '';
 }
-console.assert(family('Mermelada blueberry') === 'var(--Fruity)' && family('cacao') === '' && family('Dark chocolate') === 'var(--Nutty)', 'family self-check');
+console.assert(family('Mermelada blueberry') === 'var(--Fruity)' && family('cacao') === 'var(--Nutty)' && family('Dark chocolate') === 'var(--Nutty)'
+  && family('Primer trago dulce') === 'var(--Sweet)' && family('sabor a Limón') === 'var(--Fruity)' && family('muy suave y amargo') === '', 'family self-check');
 // A brew's colour comes from its notes, then from the flavours cupped for that bag.
 const brewColour = r => family(r.notes) || family(db.cuppings.filter(c => c.bag_id === r.bag_id).map(c => c.flavour).join(' '));
 
