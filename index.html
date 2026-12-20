@@ -8,66 +8,96 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coffee">
-<meta name="theme-color" content="#9a5b34">
+<meta name="theme-color" content="#f4eff6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
+  /* "Wheel" design: colours from the SCA flavour wheel, Young Serif headings, Figtree text. */
   :root {
-    --bg: #f5efe8; --surface: #fffdfa; --surface-2: #f3ebe2; --text: #2b1d14; --muted: #7d6a5d;
-    --line: #e4d8cc; --accent: #9a5b34; --accent-2: #c7834f; --accent-soft: #f3e2d3; --danger: #b8402f;
-    --shadow: 0 1px 2px #3b22100d, 0 4px 16px #3b221012; --radius: 14px;
-    font: 15px/1.5 "Inter", "SF Pro Text", system-ui, sans-serif; color-scheme: light;
+    --bg: #f4eff6; --surface: #fff; --surface-2: #ede5f0; --text: #2d1b33; --muted: #6e5a75; --ink: #2d1b33; --on-ink: #fff;
+    --line: #ddd0e2; --accent: #b0245c; --accent-soft: #f7dde8; --danger: #b3261e; --radius: 22px;
+    --serif: "Young Serif", Georgia, serif;
+    /* Flavour families, matching the WHEEL groups in the script */
+    --Fruity: #b0245c; --Floral: #8e5bc6; --Sour: #d0612b; --Green: #4f8a2c; --Roasted: #5b4a44;
+    --Spices: #a8452c; --Nutty: #6b3f2a; --Sweet: #d99a12; --Other: #7c7480;
+    font: 15px/1.5 "Figtree", system-ui, sans-serif; color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #17120f; --surface: #211a16; --surface-2: #2a221d; --text: #f2e9e1; --muted: #a8968a;
-      --line: #3a2f28; --accent: #d08a55; --accent-2: #e3a66f; --accent-soft: #3a2a1f; --danger: #e06a55;
-      --shadow: 0 1px 2px #0006, 0 6px 20px #0005; color-scheme: dark;
+      --bg: #1c1220; --surface: #2a1c2f; --surface-2: #33243a; --text: #f3eaf5; --muted: #b3a0ba; --ink: #f3eaf5; --on-ink: #2d1b33;
+      --line: #46354d; --accent: #e8679b; --accent-soft: #4a2337; --danger: #f2796b; color-scheme: dark;
+      --Fruity: #e8679b; --Floral: #b58ae6; --Roasted: #a4918a; --Nutty: #b8805f; --Other: #a59ca9;
     }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
-  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
-           padding: 12px 24px; background: color-mix(in srgb, var(--surface) 85%, transparent);
-           backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
-  header h1 span { background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; color: transparent; }
-  nav { background: var(--surface-2); padding: 4px; border-radius: 999px; }
-  nav button { border: 0; border-radius: 999px; padding: 6px 16px; background: transparent; }
-  nav button.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); font-weight: 600; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 14px 24px; }
+  header h1 { font: 400 22px var(--serif); margin: 0; }
+  nav { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 999px; }
+  nav button { border: 0; border-radius: 999px; padding: 6px 16px; background: transparent; display: flex; align-items: center; gap: 6px; }
+  nav button.on { background: var(--ink); color: var(--on-ink); }
+  nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; pointer-events: none; }
   #status { font-size: 13px; }
-  main { padding: 24px; max-width: 1400px; margin: 0 auto; }
-  h2 { font-size: 22px; letter-spacing: -.02em; margin: 0; }
+  main { padding: 8px 24px 32px; max-width: 1400px; margin: 0 auto; }
+  h2 { font: 400 26px/1.15 var(--serif); margin: 0; }
+  h3 { font: 400 17px var(--serif); margin: 0 0 8px; }
   .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; flex-wrap: wrap; }
-  button { font: inherit; font-size: 14px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 10px;
+  button { font: inherit; font-size: 14px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
            background: var(--surface); color: var(--text); cursor: pointer; transition: .15s; }
   button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
   button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0; font-weight: 600; box-shadow: var(--shadow); }
-  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.07); }
-  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border-radius: var(--radius);
-          box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line); }
+  button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 700; }
+  button.primary:hover:not(:disabled) { color: var(--on-ink); opacity: .9; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
   th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
   tr:last-child > td { border-bottom: 0; }
-  th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--surface-2); }
+  th { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--surface-2); }
   tr.click { cursor: pointer; transition: background .1s; }
   tr.click:hover { background: var(--accent-soft); }
   td.num { font-variant-numeric: tabular-nums; }
-  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
-  input, select, textarea { font: inherit; color: var(--text); background: var(--surface); padding: 7px 10px;
-                            border: 1px solid var(--line); border-radius: 8px; outline: none; transition: .15s; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+  input, select, textarea { font: inherit; color: var(--text); background: var(--surface); padding: 8px 10px;
+                            border: 1px solid var(--line); border-radius: 12px; outline: none; transition: .15s; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   textarea { resize: vertical; }
-  dialog { width: min(580px, 95vw); border: 0; border-radius: 18px; padding: 24px 28px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px #0004; }
-  dialog::backdrop { background: #1a100a66; backdrop-filter: blur(3px); }
-  dialog h2 { margin-bottom: 12px; text-transform: capitalize; }
-  dialog label { display: block; margin: 10px 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-  dialog label > * { display: block; width: 100%; margin-top: 4px; font-size: 15px; font-weight: normal; text-transform: none; letter-spacing: 0; }
-  .ratio-out:not(:empty) { display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
+  dialog { width: min(580px, 95vw); border: 0; border-radius: 28px; padding: 24px 28px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px #0004; }
+  dialog::backdrop { background: #1c122066; backdrop-filter: blur(3px); }
+  dialog h2 { margin-bottom: 12px; }
+  dialog label { display: block; margin: 12px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  dialog label > * { display: block; width: 100%; margin-top: 4px; font-size: 15px; font-weight: normal; color: var(--text); }
+  .ratio-out:not(:empty) { display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
   menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 20px 0 0; }
   #del { margin-right: auto; color: var(--danger); }
   .muted { color: var(--muted); }
-  #welcome { max-width: 460px; margin: 10vh auto; text-align: center; background: var(--surface); padding: 40px; border-radius: 20px; box-shadow: var(--shadow); }
+  #welcome { max-width: 460px; margin: 10vh auto; text-align: center; background: var(--surface); padding: 40px; border-radius: 28px; }
   #welcome div { font-size: 48px; }
+
+  /* Brews: latest brew card, then a list */
+  .latest { position: relative; overflow: hidden; background: var(--surface); border-radius: 28px; padding: 20px; margin-bottom: 24px; cursor: pointer; max-width: 620px; }
+  .latest::before { content: ''; position: absolute; right: -60px; top: -60px; width: 170px; height: 170px; border-radius: 50%; opacity: .9;
+                    background: conic-gradient(var(--Fruity) 0 30%, var(--Nutty) 0 55%, var(--Sweet) 0 72%, var(--Floral) 0 86%, var(--Green) 0);
+                    -webkit-mask: radial-gradient(circle, #0000 40%, #000 41%); mask: radial-gradient(circle, #0000 40%, #000 41%); }
+  .latest p { margin: 2px 0; }
+  .latest .bag { font: 400 26px/1.15 var(--serif); margin: 2px 0 4px; padding-right: 90px; }
+  .latest dl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 0; }
+  .latest dt { font-size: 12px; color: var(--muted); }
+  .latest dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .latest .notes { font: 400 18px/1.35 var(--serif); margin-top: 14px; padding-right: 70px; }
+  .latest .score { position: absolute; right: 18px; bottom: 18px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-content: center;
+                   text-align: center; background: var(--ink); color: var(--on-ink); font-size: 11px; line-height: 1.1; }
+  .latest .score b { font-size: 22px; }
+  .brews { list-style: none; margin: 0; padding: 0; max-width: 620px; }
+  .brews li { display: grid; grid-template-columns: 6px 1fr auto; gap: 1px 12px; padding: 12px 4px; cursor: pointer; border-radius: 12px; }
+  .brews li:hover { background: var(--surface); }
+  .brews li::before { content: ''; grid-row: 1 / 4; border-radius: 3px; background: var(--c, var(--line)); }
+  .brews .what { font-weight: 700; }
+  .brews .sub, .brews .note { grid-column: 2; font-size: 13px; color: var(--muted); }
+  .brews .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brews .r { grid-row: 1 / 4; grid-column: 3; align-self: center; font: 400 20px var(--serif); }
+
+  /* Cupping */
   .grid-wrap { overflow-x: auto; margin-bottom: 32px; }
   #cupGrid td { min-width: 270px; }
   #cupGrid th:first-child { width: 100px; vertical-align: middle; }
@@ -78,31 +108,36 @@
   .scale span { width: 40px; text-align: center; }
   .track { flex: 1; min-width: 120px; display: flex; justify-content: space-between; position: relative; }
   .track::before { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 2px; background: var(--line); }
-  .scale input { appearance: none; width: 16px; height: 16px; padding: 0; margin: 0; border-radius: 50%; border: 2px solid var(--line);
+  .scale input { appearance: none; width: 18px; height: 18px; padding: 0; margin: 0; border-radius: 50%; border: 2px solid var(--line);
                  background: var(--surface); position: relative; cursor: pointer; transition: .15s; }
-  .scale input:hover { border-color: var(--accent-2); }
-  .scale input:checked { background: var(--accent); border-color: var(--accent); transform: scale(1.25); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .scale input:hover { border-color: var(--accent); }
+  .scale input:checked { background: var(--accent); border-color: var(--accent); transform: scale(1.2); box-shadow: 0 0 0 3px var(--accent-soft); }
   details.wheel summary { cursor: pointer; font-size: 13px; color: var(--accent); margin-top: 6px; }
   details.wheel div { font-size: 12px; margin: 6px 0; color: var(--muted); }
-  details.wheel button { font-size: 12px; padding: 2px 10px; margin: 2px; border-radius: 999px; }
-  details.wheel button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  details.wheel b { color: var(--c); }
+  details.wheel button { font-size: 12px; padding: 2px 10px; margin: 2px; }
+  details.wheel button.on { background: var(--c); border-color: var(--c); color: #fff; }
   .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   pre { white-space: pre-wrap; margin: 0; font: inherit; font-size: 13px; color: var(--muted); }
-  label.btn { font-size: 14px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+  label.btn { font-size: 14px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
   label.btn:hover { border-color: var(--accent); color: var(--accent); }
 
   /* Phone */
   @media (max-width: 700px) {
-    header { padding: 10px 16px; gap: 10px; }
+    header { padding: 12px 16px 4px; gap: 10px; }
     header > span[style] { display: none; }
-    nav { order: 5; width: 100%; display: flex; }
-    nav button { flex: 1; padding: 8px 4px; }
     #status { flex: 1; text-align: right; }
-    header > .bar { order: 6; width: 100%; }
-    header > .bar > * { flex: 1; text-align: center; }
-    main { padding: 16px; }
+    header > .bar { width: 100%; }
+    header > .bar > * { flex: 1; text-align: center; font-size: 13px; padding: 6px 10px; }
+    /* Tabs become a bar at the bottom, within thumb reach */
+    nav { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; border-radius: 26px 26px 0 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+          background: var(--ink); }
+    nav button { flex: 1; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 12px; color: color-mix(in srgb, var(--on-ink) 55%, transparent); }
+    nav button.on { background: none; color: var(--on-ink); }
+    nav svg { width: 22px; height: 22px; }
+    main { padding: 8px 16px calc(96px + env(safe-area-inset-bottom)); }
+    h2 { font-size: 30px; }
     table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    header { position: static; }
     /* One bag fills the screen; swipe sideways between bags. */
     #cupGrid { display: table; }
     #cupGrid th:first-child { width: 34px; padding: 10px 6px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
@@ -110,18 +145,18 @@
     .grid-wrap { scroll-snap-type: x mandatory; }
     #cupGrid td { scroll-snap-align: end; }
     input, select, textarea, dialog label > * { font-size: 16px; }
-    dialog { padding: 20px; width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 18px 18px 0 0; max-height: 92vh; }
+    dialog { padding: 20px; width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 28px 28px 0 0; max-height: 92vh; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>☕ <span>Coffee Log</span></h1>
-  <nav class="bar" id="tabs">
-    <button data-tab="bags">Bags</button>
-    <button data-tab="brews">Brews</button>
-    <button data-tab="cupping">Cupping</button>
-    <button data-tab="recipes">Recipes</button>
+  <h1>Coffee Log</h1>
+  <nav id="tabs">
+    <button data-tab="bags"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM8 7l1-3h6l1 3"/></svg>Bags</button>
+    <button data-tab="brews"><svg viewBox="0 0 24 24"><path d="M5 9h14l-2 10H7zM19 11h1a2 2 0 0 1 0 4h-1.5M9 5c0 1 1 1 1 2M13 4c0 1 1 1 1 2"/></svg>Brews</button>
+    <button data-tab="cupping"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg>Cupping</button>
+    <button data-tab="recipes"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7zM10 8h4M10 12h4M10 16h2"/></svg>Recipes</button>
   </nav>
   <span style="flex:1"></span>
   <span class="muted" id="status"></span>
@@ -391,13 +426,40 @@ function renderBags() {
     <td class="num">${db.brews.filter(r => r.bag_id === b.id).length}</td><td class="num">${db.cuppings.filter(c => c.bag_id === b.id).length}</td>
     <td>${avg(b.id) && `<span class="pill">${avg(b.id)}</span>`}</td></tr>`).join('')}</table>`;
 }
+// Colour of the first flavour-wheel word found in the text, e.g. "blueberry jam" → Fruity.
+// ponytail: plain substring match on the English wheel words; Spanish notes get no colour until synonyms are added to WHEEL.
+const famVar = g => `var(--${g.split('/')[0]})`;
+function family(text) {
+  text = (text || '').toLowerCase();
+  const hit = Object.entries(WHEEL).find(([, words]) => words.split(' ').some(w => text.includes(w.replace(/-/g, ' ').toLowerCase())));
+  return hit ? famVar(hit[0]) : '';
+}
+console.assert(family('Mermelada blueberry') === 'var(--Fruity)' && family('cacao') === '' && family('Dark chocolate') === 'var(--Nutty)', 'family self-check');
+// A brew's colour comes from its notes, then from the flavours cupped for that bag.
+const brewColour = r => family(r.notes) || family(db.cuppings.filter(c => c.bag_id === r.bag_id).map(c => c.flavour).join(' '));
+
 function renderBrews() {
-  $('#brews').innerHTML = `<div class="toolbar"><h2>Brews</h2>${db.bags.length ? `<button class="primary" onclick="openForm('brews')">+ Log brew</button>` : '<span class="muted">Add a bag first.</span>'}</div>
-  <table><tr><th>Date</th><th>Coffee</th><th>Recipe</th><th>Method</th><th>Dose → Water</th><th>Ratio</th><th>Grind</th><th>Temp</th><th>Time</th><th>Rating</th><th>Notes</th></tr>
-  ${[...db.brews].sort(byDate).map(r => `<tr class="click" onclick="openForm('brews','${r.id}')"><td>${h(r.date)}</td><td>${h(bagName(r.bag_id))}</td>
-    <td>${h(r.recipe)}</td><td>${h(r.method)}</td><td>${[r.dose_g, r.water_g].filter(Boolean).map(g => h(g) + 'g').join(' → ')}</td>
-    <td>${ratio(r)}</td><td>${grindCell(r)}</td>
-    <td>${h(r.temp_c)}</td><td>${h(r.time)}</td><td>${r.rating && `<span class="pill">${h(r.rating)}</span>`}</td><td>${h(r.notes)}</td></tr>`).join('')}</table>`;
+  const [last, ...rest] = [...db.brews].sort(byDate);
+  const bag = id => db.bags.find(b => b.id === id) || { name: '(deleted bag)' };
+  const day = d => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+  const amount = r => ratio(r) || (r.dose_g ? h(r.dose_g) + ' g' : '');
+  let html = `<div class="toolbar"><h2>Brews</h2>${db.bags.length ? `<button class="primary" onclick="openForm('brews')">Log brew</button>` : '<span class="muted">Add a bag first.</span>'}</div>`;
+  if (!last) return $('#brews').innerHTML = html + '<p class="muted">Log your first brew to see it here.</p>';
+  const b = bag(last.bag_id);
+  const facts = [['Ratio', ratio(last)], ['Coffee', last.dose_g && h(last.dose_g) + ' g'], ['Water', last.water_g && h(last.water_g) + ' g'],
+                 ['Grind', last.grind && grindCell(last)], ['Temp', last.temp_c && h(last.temp_c) + ' °C'], ['Time', h(last.time)]].filter(f => f[1]);
+  html += `<section class="latest" onclick="openForm('brews','${last.id}')">
+    <p class="muted">${h([b.roaster, day(last.date)].filter(Boolean).join(' · '))}</p>
+    <div class="bag">${h(b.name)}</div>
+    <p class="muted">${h([last.method, last.recipe].filter(Boolean).join(', '))}</p>
+    <dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    ${last.notes ? `<p class="notes">${h(last.notes)}</p>` : ''}
+    ${last.rating ? `<div class="score"><b>${h(last.rating)}</b>out of 10</div>` : ''}
+  </section>`;
+  if (rest.length) html += `<h3>Earlier</h3><ul class="brews">${rest.map(r => `<li style="--c:${brewColour(r)}" onclick="openForm('brews','${r.id}')">
+    <span class="what">${h(bagName(r.bag_id))}</span><span class="sub">${[h(r.method), amount(r), day(r.date)].filter(Boolean).join(' · ')}</span>
+    ${r.notes ? `<span class="note">${h(r.notes)}</span>` : ''}<span class="r">${h(r.rating)}</span></li>`).join('')}</ul>`;
+  $('#brews').innerHTML = html;
 }
 function renderRecipes() {
   $('#recipes').innerHTML = `<div class="toolbar"><h2>Recipes</h2><button class="primary" onclick="openForm('recipes')">+ Add recipe</button></div>
@@ -417,7 +479,7 @@ let cupFilter = '';
 const scale = (i, k, lo, hi, v, label) => `<div class="scale"><b>${label}</b><span>${lo}</span><span class="track">${[1, 2, 3, 4, 5].map(n =>
   `<input type="radio" name="c${i}_${k}" value="${n}" data-i="${i}" data-k="${k}" ${+v === n ? 'checked' : ''} title="${n}">`).join('')}</span><span>${hi}</span></div>`;
 const wheel = (i, picked) => `<details class="wheel"><summary>Flavour wheel</summary>${Object.entries(WHEEL).map(([g, words]) =>
-  `<div><b>${g}:</b> ${words.split(' ').map(w => w.replace(/-/g, ' ')).map(w =>
+  `<div style="--c:${famVar(g)}"><b>${g}:</b> ${words.split(' ').map(w => w.replace(/-/g, ' ')).map(w =>
     `<button type="button" data-i="${i}" data-flav="${w}" class="${picked.includes(w) ? 'on' : ''}">${w}</button>`).join('')}</div>`).join('')}</details>`;
 const flavs = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 
@@ -507,7 +569,7 @@ async function deleteCups() {
 }
 
 // ---------- start ----------
-$('#tabs').onclick = e => e.target.dataset.tab && show(e.target.dataset.tab);
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); };
 $('#pickBtn').onclick = async () => connect(await showDirectoryPicker({ mode: 'readwrite' }));
 $('#connectBtn').onclick = async () => connect(await kv('readonly', s => s.get('dir')) || await showDirectoryPicker({ mode: 'readwrite' }));
 $('#exportBtn').onclick = exportCSVs;
