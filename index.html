@@ -76,10 +76,10 @@
 
   /* Brews: latest brew card, then a list */
   .latest { position: relative; overflow: hidden; background: var(--surface); border-radius: 28px; padding: 20px; margin-bottom: 24px; cursor: pointer; max-width: 620px; }
-  .latest::before { content: ''; position: absolute; right: -60px; top: -60px; width: 170px; height: 170px; border-radius: 50%; opacity: .9;
-                    background: conic-gradient(var(--Fruity) 0 30%, var(--Nutty) 0 55%, var(--Sweet) 0 72%, var(--Floral) 0 86%, var(--Green) 0);
+  .latest::before { content: ''; position: absolute; right: 18px; top: 18px; width: 76px; height: 76px; border-radius: 50%; opacity: .9;
+                    background: var(--w, var(--line));
                     -webkit-mask: radial-gradient(circle, #0000 40%, #000 41%); mask: radial-gradient(circle, #0000 40%, #000 41%); }
-  .latest p { margin: 2px 0; }
+  .latest p { margin: 2px 0; padding-right: 90px; }
   .latest .bag { font: 400 26px/1.15 var(--serif); margin: 2px 0 4px; padding-right: 90px; }
   .latest dl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 0; }
   .latest dt { font-size: 12px; color: var(--muted); }
@@ -428,30 +428,33 @@ function renderBags() {
 }
 // Colour of the first flavour-wheel word found in the text, e.g. "blueberry jam" → Fruity.
 // Spanish words for brew colours only (the cupping chips stay English). Written without accents; '-' = space.
-// Short words that hide inside others (uva/suave, rosa/sabrosa, pera/esperaba, lima/clima) are left out on purpose.
+// Short words that hide inside others (uva/suave, rosa/sabrosa, pera/esperaba, lima/clima) and 'verde' (manzana verde is fruit) are left out on purpose.
 const WHEEL_ES = {
-  Fruity: 'frutal fruta frutos-rojos fresa frambuesa zarzamora moras arandano cereza granada pasas ciruela coco pina manzana durazno melocoton naranja mandarina toronja limon citric mango tropical',
+  Fruity: 'frutal fruta frutos-rojos fresa frambuesa zarzamora moras arandano cereza granada pasas ciruela coco pina manzana durazno melocoton naranja mandarina toronja limon citric mango tropical guayaba tamarindo uva-tinta',
   Floral: 'floral flores jazmin manzanilla te-negro',
-  'Sour/Fermented': 'agrio fermentad vinoso whisky sobremadur',
-  'Green/Veg': 'herbal hierba pasto heno verde aceite-de-oliva',
+  'Sour/Fermented': 'agrio fermentad vino whisky sobremadur',
+  'Green/Veg': 'herbal hierba pasto heno aceite-de-oliva',
   Roasted: 'tabaco quemado ahumado tostado malta',
   Spices: 'pimienta anis nuez-moscada canela clavo especia',
-  'Nutty/Cocoa': 'cacao chocolate nuez avellana almendra cacahuate mani',
+  'Nutty/Cocoa': 'cacao chocolate frutos-secos nuez avellana almendra cacahuate mani',
   Sweet: 'dulce miel caramelo piloncillo panela azucar melaza vainilla',
   Other: 'papel terroso tierra humedad hule goma medicinal',
 };
 // ponytail: plain substring match on the wheel words; add a word to WHEEL_ES when a note gets no colour.
 const famVar = g => `var(--${g.split('/')[0]})`;
 const plain = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-function family(text) {
+// Every flavour family named in the text, in wheel order.
+function families(text) {
   text = plain(text);
-  const hit = Object.entries(WHEEL).find(([g, words]) => (words + ' ' + WHEEL_ES[g]).split(' ').some(w => text.includes(plain(w.replace(/-/g, ' ')))));
-  return hit ? famVar(hit[0]) : '';
+  return Object.entries(WHEEL).filter(([g, words]) => (words + ' ' + WHEEL_ES[g]).split(' ').some(w => text.includes(plain(w.replace(/-/g, ' '))))).map(([g]) => famVar(g));
 }
-console.assert(family('Mermelada blueberry') === 'var(--Fruity)' && family('cacao') === 'var(--Nutty)' && family('Dark chocolate') === 'var(--Nutty)'
-  && family('Primer trago dulce') === 'var(--Sweet)' && family('sabor a Limón') === 'var(--Fruity)' && family('muy suave y amargo') === '', 'family self-check');
-// A brew's colour comes from its notes, then from the flavours cupped for that bag.
-const brewColour = r => family(r.notes) || family(db.cuppings.filter(c => c.bag_id === r.bag_id).map(c => c.flavour).join(' '));
+console.assert(families('Mermelada blueberry').join() === 'var(--Fruity)' && families('Dark chocolate, honey').join() === 'var(--Nutty),var(--Sweet)'
+  && families('sabor a Limón y miel').join() === 'var(--Fruity),var(--Sweet)' && families('muy suave y amargo').length === 0, 'families self-check');
+// A bag's colours come from its roaster notes, else from the flavours cupped for it.
+const bagColours = id => { const c = families((db.bags.find(b => b.id === id) || {}).roaster_notes);
+  return c.length ? c : families(db.cuppings.filter(c => c.bag_id === id).map(c => c.flavour).join(' ')); };
+// Equal hard-edged segments, one per family: 'linear-gradient(' for the stripe, 'conic-gradient(' for the wheel.
+const segments = (fn, cols) => cols.length ? `${fn}${cols.map((c, i) => `${c} ${i * 100 / cols.length}% ${(i + 1) * 100 / cols.length}%`).join(', ')})` : '';
 
 function renderBrews() {
   const [last, ...rest] = [...db.brews].sort(byDate);
@@ -463,7 +466,7 @@ function renderBrews() {
   const b = bag(last.bag_id);
   const facts = [['Ratio', ratio(last)], ['Coffee', last.dose_g && h(last.dose_g) + ' g'], ['Water', last.water_g && h(last.water_g) + ' g'],
                  ['Grind', last.grind && grindCell(last)], ['Temp', last.temp_c && h(last.temp_c) + ' °C'], ['Time', h(last.time)]].filter(f => f[1]);
-  html += `<section class="latest" onclick="openForm('brews','${last.id}')">
+  html += `<section class="latest" style="--w:${segments('conic-gradient(', bagColours(last.bag_id))}" onclick="openForm('brews','${last.id}')">
     <p class="muted">${h([b.roaster, day(last.date)].filter(Boolean).join(' · '))}</p>
     <div class="bag">${h(b.name)}</div>
     <p class="muted">${h([last.method, last.recipe].filter(Boolean).join(', '))}</p>
@@ -471,7 +474,7 @@ function renderBrews() {
     ${last.notes ? `<p class="notes">${h(last.notes)}</p>` : ''}
     ${last.rating ? `<div class="score"><b>${h(last.rating)}</b>out of 10</div>` : ''}
   </section>`;
-  if (rest.length) html += `<h3>Earlier</h3><ul class="brews">${rest.map(r => `<li style="--c:${brewColour(r)}" onclick="openForm('brews','${r.id}')">
+  if (rest.length) html += `<h3>Earlier</h3><ul class="brews">${rest.map(r => `<li style="--c:${segments('linear-gradient(', bagColours(r.bag_id))}" onclick="openForm('brews','${r.id}')">
     <span class="what">${h(bagName(r.bag_id))}</span><span class="sub">${[h(r.method), amount(r), day(r.date)].filter(Boolean).join(' · ')}</span>
     ${r.notes ? `<span class="note">${h(r.notes)}</span>` : ''}<span class="r">${h(r.rating)}</span></li>`).join('')}</ul>`;
   $('#brews').innerHTML = html;
