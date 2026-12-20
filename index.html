@@ -125,6 +125,14 @@
   details.wheel b { color: var(--c); }
   details.wheel button { font-size: 12px; padding: 2px 10px; margin: 2px; }
   details.wheel button.on { background: var(--c); border-color: var(--c); color: #fff; }
+  .brewpanel { background: var(--surface-2); border-radius: 18px; padding: 12px 14px; margin: 12px 0; }
+  .bp-read { display: flex; justify-content: space-between; font: 30px var(--serif); font-variant-numeric: tabular-nums; }
+  #bpNow { margin: 4px 0 10px; font-weight: 700; } #bpNow small { display: block; font-weight: 400; font-size: 14px; }
+  /* Step target reached: the whole panel goes green, so it reads at a glance while pouring. */
+  .brewpanel { transition: background .2s; } .brewpanel.hit { background: var(--Green); }
+  .brewpanel.hit, .brewpanel.hit #bpSteps, .brewpanel.hit #bpSteps .on { color: #fff; }
+  #bpSteps { margin: 10px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+  #bpSteps .on { color: var(--accent); font-weight: 700; } #bpSteps .done { opacity: .5; }
   .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   pre { white-space: pre-wrap; margin: 0; font: inherit; font-size: 13px; color: var(--muted); }
   label.btn { font-size: 14px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
@@ -214,18 +222,46 @@ const SCHEMA = {
 };
 const cols = t => SCHEMA[t].map(c => c[0]);
 
+// Recipe steps: one line per pour, "m:ss <action with target> — <note>". Targets are cumulative shares of the total
+// water ("to 3/5", "12%"), so the brew guide shows grams that fit any brew size.
 const PRESETS = [
   { name: 'Hoffmann Ultimate V60', method: 'V60', dose_g: 30, water_g: 500, grind: '', temp_c: 100, time: '3:30',
-    steps: 'Grind medium-fine\n0:00 bloom with 60g, swirl\n0:45 pour to 300g by 1:15\n1:15 pour to 500g by 1:45\nStir gently, swirl, let it draw down (~3:30)' },
+    steps: 'Grind medium-fine\n0:00 bloom to 12% — from the centre outwards, wet every ground, then swirl until it looks even\n0:45 pour to 3/5 by 1:15 — steady spiral from the centre outwards, keep the level high\n1:15 pour to 100% by 1:45 — a little slower, spiral back in towards the centre\n1:45 stir once each way with a spoon — then a gentle swirl for a flat bed, draw down by ~3:30' },
   { name: 'Hoffmann One Cup V60', method: 'V60', dose_g: 15, water_g: 250, grind: '', temp_c: 100, time: '3:00',
-    steps: 'Grind medium-fine\n0:00 bloom 50g, swirl\n0:45 to 100g\n1:00 to 150g\n1:15 to 200g\n1:30 to 250g\nGentle swirl, draw down (~3:00)' },
+    steps: 'Grind medium-fine\n0:00 bloom to 1/5 — wet all the grounds, then a gentle swirl\n0:45 to 2/5 — about 10 s, small circles in the centre\n1:00 to 3/5 — same, small circles in the centre\n1:15 to 4/5 — same, small circles in the centre\n1:30 to 100% — same, then a gentle swirl\n1:45 let it draw down — done around 3:00' },
   { name: 'Hoffmann French Press', method: 'French press', dose_g: 30, water_g: 500, grind: '', temp_c: 100, time: '9:00–10:00',
-    steps: 'Grind medium\nAdd boiling water, wait 4:00\nStir the crust, skim off foam and floating bits\nWait 5:00 or more\nPlunger just to the surface, pour slowly through it' },
+    steps: 'Grind medium\n0:00 add all the water, 100% — boiling, pour fast to wet all the grounds\n4:00 stir the crust with a spoon — skim off the foam and floating bits\n9:00 plunger just to the surface — pour slowly through it; wait longer for a cleaner cup' },
   { name: 'Kasuya 4:6', method: 'V60', dose_g: 20, water_g: 300, grind: '', temp_c: 92, time: '3:30',
-    steps: 'Grind coarse\n5 pours of 60g every 45s\nFirst two pours tune sweetness/acidity, last three tune strength' },
+    steps: 'Grind coarse\n0:00 pour to 1/5 — slow circles from the centre outwards\n0:45 pour to 2/5 — same; these first two pours set sweetness vs acidity\n1:30 pour to 3/5 — the last three pours set the strength\n2:15 pour to 4/5 — slow circles from the centre outwards\n3:00 pour to 100% — let it drain, done around 3:30' },
   { name: 'Hoffmann Ultimate AeroPress', method: 'AeroPress', dose_g: 11, water_g: 200, grind: '', temp_c: 100, time: '3:00',
-    steps: 'Grind fine\nStandard (not inverted), paper filter, no need to rinse\n0:00 pour all 200g quickly, wetting all the grounds\nInsert plunger ~1cm to hold a vacuum, wait until 2:00\nHold it all and swirl gently, wait 30s\nPress gently all the way, ~30s' },
+    steps: 'Grind fine\nStandard (not inverted), paper filter, no need to rinse\n0:00 pour to 100% quickly — wet all the grounds, then put the plunger in ~1 cm to hold a vacuum\n2:00 hold it all and swirl gently\n2:30 press gently all the way — about 30 s' },
 ];
+// The presets' steps as shipped before targets were shares (see migrateSteps).
+const OLD_PRESET_STEPS = {
+  'Hoffmann Ultimate V60': 'Grind medium-fine\n0:00 bloom with 60g, swirl\n0:45 pour to 300g by 1:15\n1:15 pour to 500g by 1:45\nStir gently, swirl, let it draw down (~3:30)',
+  'Hoffmann One Cup V60': 'Grind medium-fine\n0:00 bloom 50g, swirl\n0:45 to 100g\n1:00 to 150g\n1:15 to 200g\n1:30 to 250g\nGentle swirl, draw down (~3:00)',
+  'Hoffmann French Press': 'Grind medium\nAdd boiling water, wait 4:00\nStir the crust, skim off foam and floating bits\nWait 5:00 or more\nPlunger just to the surface, pour slowly through it',
+  'Kasuya 4:6': 'Grind coarse\n5 pours of 60g every 45s\nFirst two pours tune sweetness/acidity, last three tune strength',
+  'Hoffmann Ultimate AeroPress': 'Grind fine\nStandard (not inverted), paper filter, no need to rinse\n0:00 pour all 200g quickly, wetting all the grounds\nInsert plunger ~1cm to hold a vacuum, wait until 2:00\nHold it all and swirl gently, wait 30s\nPress gently all the way, ~30s',
+};
+// A share of the water as a small fraction when one fits (0.4 → "2/5"), else a percent (0.12 → "12%").
+function share(x) {
+  for (let d = 2; d <= 10 && x < 1; d++) if (Math.abs(x * d - Math.round(x * d)) < 1e-9) return `${Math.round(x * d)}/${d}`;
+  return `${Math.round(x * 100)}%`;
+}
+console.assert([0.5, 0.4, 0.12, 1].map(share).join() === '1/2,2/5,12%,100%', 'share');
+// Run once per device: gram targets become shares. Untouched presets get the new preset text; in any other recipe,
+// each "Ng"/"Nml" on a timed line becomes its share of the recipe's water. Once only, so grams written later stay grams.
+function migrateSteps(recipes) {
+  let changed = false;
+  for (const r of recipes) {
+    const old = (r.steps || '').replace(/\r/g, '');
+    const steps = old === OLD_PRESET_STEPS[r.name] ? PRESETS.find(p => p.name === r.name).steps : !+r.water_g ? r.steps
+      : old.replace(/^\s*\d+:\d\d\s.*$/gm, l => l.replace(/(\d+(?:\.\d+)?)\s*(?:g|ml)\b/gi, (_, n) => share(n / r.water_g)));
+    if (steps !== r.steps) { r.steps = steps; changed = true; }
+  }
+  return changed;
+}
 // Suggestions for 'suggest' fields; values from past visits are added too.
 const SUGGEST = { drink: ['Espresso', 'Ristretto', 'Americano', 'Cortado', 'Macchiato', 'Flat white', 'Cappuccino', 'Latte', 'Mocha', 'Filter', 'Pour over', 'Batch brew', 'Cold brew', 'Iced latte'] };
 const METHODS = ['V60', 'French press', 'AeroPress', 'Totem', 'Moka pot', 'Cold brew'];
@@ -321,6 +357,7 @@ async function start() {
   if (add.length) { db.recipes.push(...add.map(p => ({ id: newId(), ...p }))); await save('recipes'); }
   localStorage.seenPresets = JSON.stringify(PRESETS.map(p => p.name));
   for (const t of ['brews', 'recipes']) if (migrateGrind(db[t])) await save(t);
+  if (!localStorage.stepShares) { if (migrateSteps(db.recipes)) await save('recipes'); localStorage.stepShares = 1; }
   $('#status').textContent = dir ? '📁 ' + dir.name : '📱 Saved on this device';
   $('#welcome').hidden = true;
   render(); show(location.hash.slice(1) || 'bags');
@@ -423,6 +460,7 @@ function openForm(t, id) {
     f.addEventListener('input', showRatio); f.addEventListener('change', showRatio); showRatio();
   }
   if (t === 'visits') setupShop(f, !id);
+  if (t === 'brews') setupBrew(f);
   f.querySelector('#del')?.addEventListener('click', async () => {
     const linked = t === 'bags' ? db.brews.concat(db.cuppings).filter(r => r.bag_id === id).length : 0;
     if (!confirm(`Delete this ${t.slice(0, -1)}?` + (linked ? ` ${linked} brews/cuppings still reference it.` : ''))) return;
@@ -696,6 +734,115 @@ async function deleteCups() {
   if (!ids.length || !confirm(`Delete ${ids.length} cupping(s)?`)) return;
   db.cuppings = db.cuppings.filter(c => !ids.includes(c.id));
   await save('cuppings'); renderCupping();
+}
+
+// ---------- brew panel: timer, recipe guide, Timemore Black Mirror Dot scale ----------
+// Scale protocol taken from kendulfo.github.io/Brew (Timemore Black Mirror BLE protocol v1.0.3):
+// frames A5 5A | opcode | cmd | len (2 bytes) | payload | CRC-16 (poly 0xA001, init 0xFFFF).
+// Needs Web Bluetooth (Chrome on the Mac, Bluefy on the iPhone). Without it the timer and guide still work.
+const BLE = n => `0000fff${n}-0000-1000-8000-00805f9b34fb`;
+function scaleFrame(op, cmd, payload = []) {
+  const b = [0xA5, 0x5A, op, cmd, payload.length >> 8, payload.length & 255, ...payload];
+  let c = 0xFFFF;
+  for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1; }
+  return new Uint8Array([...b, c >> 8, c & 255]);
+}
+const dot = { tx: null, grams: null, buf: [] };
+const brew = { start: 0, end: 0, tick: 0 };
+const sendScale = b => dot.tx && (dot.tx.writeValueWithoutResponse || dot.tx.writeValue).call(dot.tx, b).catch(() => {});
+async function connectScale() {
+  const dev = await navigator.bluetooth.requestDevice({ optionalServices: [BLE(0)],
+    filters: [{ services: [BLE(0)] }, ...['Dot', 'DOT', 'TES', 'TIMEMORE'].map(namePrefix => ({ namePrefix }))] });
+  dev.addEventListener('gattserverdisconnected', () => { dot.tx = dot.grams = null; showBrew(); });
+  const svc = await (await dev.gatt.connect()).getPrimaryService(BLE(0));
+  const rx = await svc.getCharacteristic(BLE(1));
+  dot.tx = await svc.getCharacteristic(BLE(2));
+  rx.addEventListener('characteristicvaluechanged', e => readScale(e.target.value));
+  await rx.startNotifications();
+  await sendScale(scaleFrame(3, 6, [0])); // unit: grams
+  showBrew();
+}
+// Notifications can split or join frames, so bytes are buffered and cut on the header + length (notify frames carry no CRC).
+function readScale(v) {
+  const buf = dot.buf;
+  for (let i = 0; i < v.byteLength; i++) buf.push(v.getUint8(i));
+  for (;;) {
+    while (buf.length >= 2 && !(buf[0] === 0xA5 && buf[1] === 0x5A)) buf.shift();
+    if (buf.length < 6) return;
+    const len = buf[4] << 8 | buf[5];
+    if (len > 64) { buf.shift(); continue; }
+    if (buf.length < len + 8) return;
+    const f = buf.splice(0, len + 8);
+    if (f[2] === 1 && f[3] === 1 && len >= 9) { dot.grams = (f[6] << 24 | f[7] << 16 | f[8] << 8 | f[9]) / 10; showBrew(); } // signed, tenths of a gram
+  }
+}
+// Self-check: tare frame as the Brew app builds it, and a weight frame of -10.0 g after a stray byte.
+console.assert(scaleFrame(3, 13).join() === '165,90,3,13,0,0,100,209', 'scale frame');
+readScale(new DataView(new Uint8Array([0, 0xA5, 0x5A, 1, 1, 0, 9, 0xFF, 0xFF, 0xFF, 0x9C, 0, 0, 0, 0, 0, 0, 0]).buffer));
+console.assert(dot.grams === -10 && !dot.buf.length, 'scale parse'); dot.grams = null;
+// Timed lines of a recipe's steps ("0:30 pour to 1/2"), with a scale target (cumulative grams) that fits this brew:
+// "1/4" or "25%" is that share of the total water; "60g"/"60ml" is scaled by this brew's water over the recipe's.
+// Total water: the form's Water, else Coffee × the recipe's ratio, else the recipe's own water.
+function recipeSteps(name, dose, water) {
+  const r = db.recipes.find(r => r.name === name); if (!r) return [];
+  const total = +water || (+dose && +r.dose_g && +r.water_g ? dose * r.water_g / r.dose_g : +r.water_g || 0);
+  return (r.steps || '').split('\n').map(l => l.match(/^\s*(\d+):(\d\d)\s+(.*)/)).filter(Boolean).map(([, m, s, text]) => {
+    const part = text.match(/\b(\d+)\s*\/\s*(\d+)\b|(\d+(?:\.\d+)?)\s*%/), abs = +text.match(/(\d+(?:\.\d+)?)\s*(?:g|ml)\b/i)?.[1] || 0;
+    const g = Math.round(part ? total * (part[3] ? part[3] / 100 : part[1] / part[2]) : abs * (total && +r.water_g ? total / r.water_g : 1)) || 0;
+    // On screen only this brew's grams: the share or gram target is replaced in place ("to 3/5" → "to 150g").
+    return { at: m * 60 + +s, g, text: !g ? text : text.replace(part ? part[0] : /(\d+(?:\.\d+)?)\s*(g|ml)\b/i, `${g}g`) };
+  });
+}
+const elapsed = () => brew.start ? ((brew.end || Date.now()) - brew.start) / 1000 : 0;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function setupBrew(f) {
+  f.elements.recipe.closest('label').insertAdjacentHTML('afterend', `<div class="brewpanel" id="bp">
+    <div class="bp-read"><b id="bpW"></b><b id="bpT">0:00</b></div>
+    <p id="bpNow"></p>
+    <span class="bar"><button type="button" class="primary" id="bpGo">Start</button>
+      <button type="button" id="bpConnect">⚖️ Connect scale</button><button type="button" id="bpTare">Tare</button>
+      <button type="button" data-to="dose_g">→ Coffee</button><button type="button" data-to="water_g">→ Water</button></span>
+    <ol id="bpSteps"></ol></div>`);
+  const bp = $('#bp');
+  bp.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'bpConnect') connectScale().catch(err => err.name !== 'NotFoundError' && alert('Scale: ' + err.message));
+    if (b.id === 'bpTare') sendScale(scaleFrame(3, 13));
+    if (b.dataset.to) { f.elements[b.dataset.to].value = Math.round(dot.grams * 10) / 10; f.dispatchEvent(new Event('input')); }
+    if (b.id === 'bpGo') {
+      clearInterval(brew.tick);
+      if (brew.start && !brew.end) { // stop: the time field gets the brew time
+        brew.end = Date.now();
+        if (!f.elements.time.closest('label').hidden) f.elements.time.value = mmss(elapsed());
+      } else {
+        Object.assign(brew, { start: Date.now(), end: 0, tick: setInterval(showBrew, 250) });
+        navigator.wakeLock?.request('screen').catch(() => {}); // keep the screen on while brewing
+      }
+      showBrew();
+    }
+  };
+  f.addEventListener('input', showBrew); f.addEventListener('change', showBrew); // targets follow recipe, coffee and water
+  $('#dlg').addEventListener('close', () => { clearInterval(brew.tick); brew.start = brew.end = 0; }, { once: true });
+  showBrew();
+}
+// Redraws the panel. Steps advance on time: step N is on from its time until the next step's.
+function showBrew() {
+  const bp = $('#bp'); if (!bp) return;
+  const f = $('#dlgForm'), t = elapsed(), running = brew.start && !brew.end;
+  const steps = recipeSteps(f.elements.recipe.value, f.elements.dose_g.value, f.elements.water_g.value);
+  const i = brew.start ? steps.findLastIndex(s => s.at <= t) : -1;
+  $('#bpW').textContent = dot.grams == null ? '' : dot.grams.toFixed(1) + ' g';
+  $('#bpT').textContent = mmss(t);
+  $('#bpGo').textContent = running ? 'Stop' : brew.start ? 'Restart' : 'Start';
+  $('#bpConnect').hidden = !navigator.bluetooth || !!dot.tx;
+  for (const b of bp.querySelectorAll('#bpTare, [data-to]')) b.hidden = !dot.tx;
+  const cur = steps[i], next = steps[i + 1];
+  // A step's note (after " — ") goes on its own line, so the grams stay easy to spot.
+  const note = s => h(s.text.split(' — ')[1] || ''), act = s => h(s.text.split(' — ')[0]), show = cur || steps[0];
+  $('#bpNow').innerHTML = !steps.length ? '' : `Step ${cur ? i + 1 : 1} of ${steps.length}: ${act(show)}`
+    + (running && next ? ` · next in ${mmss(next.at - t)}` : '') + (note(show) && `<small>${note(show)}</small>`);
+  bp.classList.toggle('hit', !!(cur?.g && dot.grams >= cur.g)); // off again when the next step starts
+  $('#bpSteps').innerHTML = steps.map((s, k) => `<li class="${k === i ? 'on' : k < i ? 'done' : ''}">${mmss(s.at)} ${act(s)}</li>`).join('');
 }
 
 $('#dlgForm').addEventListener('click', e => { const b = e.target.closest('[data-fill]'); if (b) b.closest('label').querySelector('input').value = b.dataset.fill; });
