@@ -67,6 +67,9 @@
   dialog h2 { margin-bottom: 12px; }
   dialog label { display: block; margin: 12px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
   dialog label > * { display: block; width: 100%; margin-top: 4px; font-size: 15px; font-weight: normal; color: var(--text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chips button { font-size: 13px; padding: 3px 12px; }
+  .stack > * { margin-top: 6px; } .stack select, .stack > input { display: block; width: 100%; }
   .ratio-out:not(:empty) { display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
   menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 20px 0 0; }
   #del { margin-right: auto; color: var(--danger); }
@@ -155,6 +158,7 @@
   <nav id="tabs">
     <button data-tab="bags"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM8 7l1-3h6l1 3"/></svg>Bags</button>
     <button data-tab="brews"><svg viewBox="0 0 24 24"><path d="M5 9h14l-2 10H7zM19 11h1a2 2 0 0 1 0 4h-1.5M9 5c0 1 1 1 1 2M13 4c0 1 1 1 1 2"/></svg>Brews</button>
+    <button data-tab="visits"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Cafés</button>
     <button data-tab="cupping"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg>Cupping</button>
     <button data-tab="recipes"><svg viewBox="0 0 24 24"><path d="M7 4h10v16H7zM10 8h4M10 12h4M10 16h2"/></svg>Recipes</button>
   </nav>
@@ -176,6 +180,7 @@
   </section>
   <section id="bags" hidden></section>
   <section id="brews" hidden></section>
+  <section id="visits" hidden></section>
   <section id="cupping" hidden></section>
   <section id="recipes" hidden></section>
 </main>
@@ -197,6 +202,8 @@ const SCHEMA = {
           ['recipe','Recipe','recipe'], ['dose_g','Coffee (g)','number'], ['water_g','Water (g)','number'],
           ['grinder','Grinder','grinder'], ['grind','Grind (clicks)','grind'],
           ['temp_c','Water temp (°C)','number'], ['time','Brew time'], ['rating','Rating (/10)','number'], ['notes','Notes','textarea']],
+  visits: [['id'], ['date','Date','date'], ['time','Time','time'], ['shop','Coffee shop','shop'], ['lat'], ['lng'],
+           ['drink','Drink','suggest'], ['price','Price','number'], ['currency','Currency','suggest'], ['rating','Grade (/10)','number'], ['notes','Notes','textarea']],
   cuppings: [['id'], ['date'], ['bag_id'], ...ATTRS.flatMap(([a]) => [[a+'_qty'], [a+'_qual'], [a+'_notes']]),
              ['flavour'], ['overall'], ['overall_notes']],
 };
@@ -214,6 +221,8 @@ const PRESETS = [
   { name: 'Hoffmann Ultimate AeroPress', method: 'AeroPress', dose_g: 11, water_g: 200, grind: '', temp_c: 100, time: '3:00',
     steps: 'Grind fine\nStandard (not inverted), paper filter, no need to rinse\n0:00 pour all 200g quickly, wetting all the grounds\nInsert plunger ~1cm to hold a vacuum, wait until 2:00\nHold it all and swirl gently, wait 30s\nPress gently all the way, ~30s' },
 ];
+// Suggestions for 'suggest' fields; values from past visits are added too.
+const SUGGEST = { drink: ['Espresso', 'Ristretto', 'Americano', 'Cortado', 'Macchiato', 'Flat white', 'Cappuccino', 'Latte', 'Mocha', 'Filter', 'Pour over', 'Batch brew', 'Cold brew', 'Iced latte'] };
 const METHODS = ['V60', 'French press', 'AeroPress', 'Totem', 'Moka pot', 'Cold brew'];
 // Methods without a recipe only record these fields; others show everything.
 const METHOD_FIELDS = { 'Moka pot': ['dose_g', 'grinder', 'grind'], 'Cold brew': ['dose_g', 'water_g', 'grinder', 'grind'] };
@@ -276,7 +285,7 @@ function parseCSV(text) {
 
 // ---------- storage ----------
 // Chrome/Edge: CSV files in a folder you pick. Elsewhere (iPhone): the same CSV text kept in this browser's IndexedDB.
-const db = { bags: [], recipes: [], brews: [], cuppings: [] };
+const db = { bags: [], recipes: [], brews: [], cuppings: [], visits: [] };
 let dir;
 function kv(mode, fn) {
   return new Promise((res, rej) => {
@@ -333,8 +342,8 @@ async function exportCSVs() {
   }
 }
 async function importCSVs(list) {
-  const found = [...list].map(f => [f.name.match(/^(bags|recipes|brews|cuppings)\b/)?.[1], f]).filter(([t]) => t);
-  if (!found.length) return alert('Pick files named bags.csv, brews.csv, recipes.csv or cuppings.csv.');
+  const found = [...list].map(f => [f.name.match(/^(bags|recipes|brews|cuppings|visits)\b/)?.[1], f]).filter(([t]) => t);
+  if (!found.length) return alert('Pick files named bags.csv, brews.csv, recipes.csv, cuppings.csv or visits.csv.');
   if (!confirm(`Replace ${found.map(([t]) => t).join(', ')} with the imported files?`)) return;
   for (const [t, f] of found) { db[t] = parseCSV(await f.text()); if (t === 'brews' || t === 'recipes') migrateGrind(db[t]); await save(t); }
   render();
@@ -344,7 +353,7 @@ async function importCSVs(list) {
 const $ = s => document.querySelector(s);
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString('sv'); // local YYYY-MM-DD (toISOString is UTC: tomorrow in the evening)
 const bagName = id => { const b = db.bags.find(b => b.id === id); return b ? `${b.roaster} – ${b.name}` : '(deleted bag)'; };
 const ratio = r => +r.dose_g && +r.water_g ? '1:' + (r.water_g / r.dose_g).toFixed(1) : '';
 const grindCell = r => r.grind ? `${h(r.grind)} <span class="muted">${h((r.grinder || '').split(' ')[0])}</span>` : '';
@@ -352,11 +361,11 @@ const byDate = (a, b) => (b.date || '').localeCompare(a.date || '');
 
 function show(tab) {
   if (!db[tab] && tab !== 'cupping') tab = 'bags';
-  for (const s of ['bags', 'brews', 'cupping', 'recipes']) $('#' + s).hidden = s !== tab;
+  for (const s of ['bags', 'brews', 'visits', 'cupping', 'recipes']) $('#' + s).hidden = s !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   location.hash = tab;
 }
-function render() { renderBags(); renderBrews(); renderRecipes(); renderCupping(); }
+function render() { renderBags(); renderBrews(); renderVisits(); renderRecipes(); renderCupping(); }
 
 // ---------- generic record form ----------
 function field(k, type, v = '') {
@@ -366,13 +375,20 @@ function field(k, type, v = '') {
   if (type === 'grinder') return `<select name="${k}">${[...new Set([...Object.keys(GRINDERS), v].filter(Boolean))].map(g => `<option ${g === (v || DEFAULT_GRINDER) ? 'selected' : ''}>${h(g)}</option>`).join('')}</select>`;
   if (type === 'method') return `<select name="${k}" required>${[...new Set([...METHODS, v].filter(Boolean))].map(m => `<option ${m === v ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>`;
   if (type === 'recipe') return `<select name="${k}"><option value="">—</option>${db.recipes.map(r => `<option ${r.name === v ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select>`;
+  // Tappable chips, not <datalist>: iOS hides datalist suggestions in a bar above the keyboard. Your past values come first.
+  if (type === 'suggest') return `<span class="stack"><input name="${k}" value="${h(v)}" autocomplete="off"><span class="chips">${[...new Set([...[...db.visits].sort(byWhen).map(r => r[k]), ...(SUGGEST[k] || [])].filter(Boolean))]
+    .map(o => `<button type="button" data-fill="${h(o)}">${h(o)}</button>`).join('')}</span></span>`;
+  if (type === 'shop') return `<span class="stack"><select id="shopPick"></select><input name="shop" required placeholder="New shop name" value="${h(v)}">
+    <span class="bar"><button type="button" id="locBtn">📍 Use my location</button><small class="muted" id="locOut"></small></span></span>`;
   return `<input name="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${h(v)}">`;
 }
 function openForm(t, id) {
-  const rec = db[t].find(r => r.id === id) || (t === 'brews' ? { date: today() } : {});
+  const rec = db[t].find(r => r.id === id) || (t === 'brews' ? { date: today() } :
+    t === 'visits' ? { date: today(), time: new Date().toTimeString().slice(0, 5), currency: db.visits.at(-1)?.currency } : {});
   const f = $('#dlgForm'), dlg = $('#dlg');
   f.innerHTML = `<h2>${id ? 'Edit' : 'New'} ${t.slice(0, -1)}</h2>` +
     SCHEMA[t].filter(c => c[1]).map(([k, label, type]) => `<label>${label}${field(k, type, rec[k])}</label>`).join('') +
+    (t === 'visits' ? ['lat', 'lng'].map(k => `<input type="hidden" name="${k}" value="${h(rec[k])}">`).join('') : '') +
     `<menu>${id ? '<button type="button" id="del">Delete</button>' : ''}<button value="cancel" formnovalidate>Cancel</button><button class="primary" value="ok">Save</button></menu>`;
   // Brews: hide (and blank) fields the chosen method doesn't use.
   const fitMethod = () => {
@@ -400,6 +416,7 @@ function openForm(t, id) {
     const showRatio = () => { const r = ratio({ dose_g: f.elements.dose_g.value, water_g: f.elements.water_g.value }); $('#ratioOut').textContent = r && 'Ratio ' + r; };
     f.addEventListener('input', showRatio); f.addEventListener('change', showRatio); showRatio();
   }
+  if (t === 'visits') setupShop(f, !id);
   f.querySelector('#del')?.addEventListener('click', async () => {
     const linked = t === 'bags' ? db.brews.concat(db.cuppings).filter(r => r.bag_id === id).length : 0;
     if (!confirm(`Delete this ${t.slice(0, -1)}?` + (linked ? ` ${linked} brews/cuppings still reference it.` : ''))) return;
@@ -485,6 +502,69 @@ function renderRecipes() {
   ${db.recipes.map(r => `<tr class="click" onclick="openForm('recipes','${r.id}')"><td>${h(r.name)}</td><td>${h(r.method)}</td>
     <td>${h(r.dose_g)}g → ${h(r.water_g)}g</td><td>${ratio(r)}</td><td>${grindCell(r)}</td><td>${h(r.temp_c)}</td><td>${h(r.time)}</td>
     <td><pre>${h(r.steps)}</pre></td></tr>`).join('')}</table>`;
+}
+
+// ---------- café visits ----------
+// A shop is just a name used in past visits; its location is the latest visit to it that has coordinates.
+function shops() {
+  const m = {};
+  for (const v of [...db.visits].sort(byWhen).reverse()) if (v.shop && (!m[v.shop] || v.lat)) m[v.shop] = v;
+  return Object.values(m);
+}
+const byWhen = (a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
+// ponytail: flat-earth distance, fine at café scale (well under 1% off within a few km).
+const metres = (a, b) => Math.hypot((b.lat - a.lat) * 110574, (b.lng - a.lng) * 111320 * Math.cos(a.lat * Math.PI / 180));
+console.assert(Math.abs(metres({ lat: 19.4326, lng: -99.1332 }, { lat: 19.4336, lng: -99.1332 }) - 110.6) < 1, 'metres self-check');
+const NEAR_M = 150; // GPS picks a saved shop this close to you; raise it if indoor GPS keeps missing.
+
+// Shop picker: a dropdown of known shops (nearest first once GPS answers) or "New shop" with a name field.
+function setupShop(f, isNew) {
+  const pick = $('#shopPick'), name = f.elements.shop, out = $('#locOut');
+  let here = null;
+  const fill = () => {
+    const list = shops().map(s => ({ shop: s.shop, d: here && s.lat ? metres(here, s) : Infinity }))
+      .sort((a, b) => a.d - b.d || a.shop.localeCompare(b.shop));
+    pick.innerHTML = '<option value="">+ New shop…</option>' + list.map(s => `<option value="${h(s.shop)}">${h(s.shop)}${
+      s.d < Infinity ? ' · ' + (s.d < 1000 ? Math.round(s.d) + ' m' : (s.d / 1000).toFixed(1) + ' km') : ''}</option>`).join('');
+    pick.hidden = !list.length;
+    return list;
+  };
+  const sync = () => { name.hidden = !!pick.value; if (pick.value) name.value = pick.value; };
+  pick.onchange = () => { if (!pick.value) { name.value = ''; sync(); name.focus(); } else sync(); };
+  const locate = () => {
+    if (!navigator.geolocation) return out.textContent = 'Location is not available here.';
+    out.textContent = 'Finding you…';
+    navigator.geolocation.getCurrentPosition(p => {
+      here = { lat: p.coords.latitude, lng: p.coords.longitude };
+      f.elements.lat.value = here.lat.toFixed(5); f.elements.lng.value = here.lng.toFixed(5);
+      out.textContent = `Located (±${Math.round(p.coords.accuracy)} m)`;
+      const prev = pick.value, typedNew = !prev && name.value, near = fill()[0];
+      pick.value = !typedNew && near?.d <= NEAR_M ? near.shop : prev;
+      sync();
+    }, e => out.textContent = e.code === 1 ? 'Location permission denied.' : 'Could not get your location.', { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $('#locBtn').onclick = locate;
+  fill(); pick.value = shops().some(s => s.shop === name.value) ? name.value : ''; sync();
+  if (isNew) locate();
+}
+
+function renderVisits() {
+  const list = [...db.visits].sort(byWhen), stats = {};
+  for (const v of list) {
+    const s = stats[v.shop] ??= { shop: v.shop, n: 0, sum: 0, rated: 0, last: v.date };
+    s.n++; if (v.rating !== '' && v.rating != null) { s.sum += +v.rating; s.rated++; }
+  }
+  const day = d => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+  let html = `<div class="toolbar"><h2>Cafés</h2><button class="primary" onclick="openForm('visits')">Log coffee</button></div>`;
+  if (!list.length) return $('#visits').innerHTML = html + '<p class="muted">Log a coffee at a café to see it here.</p>';
+  html += `<table style="max-width:620px;margin-bottom:24px"><tr><th>Shop</th><th>Visits</th><th>Avg grade</th><th>Last</th></tr>
+  ${Object.values(stats).sort((a, b) => b.n - a.n || a.shop.localeCompare(b.shop)).map(s => `<tr><td>${h(s.shop)}</td><td class="num">${s.n}</td>
+    <td>${s.rated ? `<span class="pill">${(s.sum / s.rated).toFixed(1)}</span>` : ''}</td><td>${day(s.last)}</td></tr>`).join('')}</table>
+  <ul class="brews">${list.map(v => `<li style="--c:var(--accent)" onclick="openForm('visits','${v.id}')">
+    <span class="what">${h(v.drink || 'Coffee')} · ${h(v.shop)}</span>
+    <span class="sub">${[v.price && h(v.price + ' ' + (v.currency || '')).trim(), day(v.date), h(v.time)].filter(Boolean).join(' · ')}</span>
+    ${v.notes ? `<span class="note">${h(v.notes)}</span>` : ''}<span class="r">${h(v.rating)}</span></li>`).join('')}</ul>`;
+  $('#visits').innerHTML = html;
 }
 
 // ---------- cupping table: one column per bag ----------
@@ -585,6 +665,8 @@ async function deleteCups() {
   db.cuppings = db.cuppings.filter(c => !ids.includes(c.id));
   await save('cuppings'); renderCupping();
 }
+
+$('#dlgForm').addEventListener('click', e => { const b = e.target.closest('[data-fill]'); if (b) b.closest('label').querySelector('input').value = b.dataset.fill; });
 
 // ---------- start ----------
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); };
