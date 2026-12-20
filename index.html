@@ -130,9 +130,11 @@
   #bpNow { margin: 4px 0 10px; font-weight: 700; } #bpNow small { display: block; font-weight: 400; font-size: 14px; }
   /* Step target reached: the whole panel goes green, so it reads at a glance while pouring. */
   .brewpanel { transition: background .2s; } .brewpanel.hit { background: var(--Green); }
-  .brewpanel.hit, .brewpanel.hit #bpSteps, .brewpanel.hit #bpSteps .on { color: #fff; }
+  .brewpanel.hit, .brewpanel.hit #bpSteps, .brewpanel.hit #bpSteps .on, .brewpanel.hit #bpTips { color: #fff; }
   #bpSteps { margin: 10px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
   #bpSteps .on { color: var(--accent); font-weight: 700; } #bpSteps .done { opacity: .5; }
+  #bpSteps small { display: block; font-weight: 400; } #bpSteps li + li { margin-top: 4px; }
+  #bpTips { margin: 10px 0 0; padding-left: 20px; font-size: 13px; } #bpTips:empty { display: none; }
   .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   pre { white-space: pre-wrap; margin: 0; font: inherit; font-size: 13px; color: var(--muted); }
   label.btn { font-size: 14px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
@@ -815,7 +817,7 @@ function setupBrew(f) {
     <span class="bar"><button type="button" class="primary" id="bpGo">Start</button>
       <button type="button" id="bpConnect">⚖️ Connect scale</button><button type="button" id="bpTare">Tare</button>
       <button type="button" data-to="dose_g">→ Coffee</button><button type="button" data-to="water_g">→ Water</button></span>
-    <ol id="bpSteps"></ol></div>`);
+    <ul id="bpTips"></ul><ol id="bpSteps"></ol></div>`);
   const bp = $('#bp');
   bp.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -855,7 +857,10 @@ function showBrew() {
   $('#bpNow').innerHTML = !steps.length ? '' : `Step ${cur ? i + 1 : 1} of ${steps.length}: ${act(show)}`
     + (running && next ? ` · next in ${mmss(next.at - t)}` : '') + (note(show) && `<small>${note(show)}</small>`);
   bp.classList.toggle('hit', !!(cur?.g && dot.grams >= cur.g)); // off again when the next step starts
-  $('#bpSteps').innerHTML = steps.map((s, k) => `<li class="${k === i ? 'on' : k < i ? 'done' : ''}">${mmss(s.at)} ${act(s)}</li>`).join('');
+  $('#bpSteps').innerHTML = steps.map((s, k) => `<li class="${k === i ? 'on' : k < i ? 'done' : ''}">${mmss(s.at)} ${act(s)}${note(s) && `<small>${note(s)}</small>`}</li>`).join('');
+  // Lines without a time are general notes (filter, water, finishing): listed above the steps.
+  const r = db.recipes.find(r => r.name === f.elements.recipe.value);
+  $('#bpTips').innerHTML = (r?.steps || '').split('\n').filter(l => l.trim() && !/^\s*\d+:\d\d\s/.test(l)).map(l => `<li>${h(l)}</li>`).join('');
 }
 
 $('#dlgForm').addEventListener('click', e => { const b = e.target.closest('[data-fill]'); if (b) b.closest('label').querySelector('input').value = b.dataset.fill; });
